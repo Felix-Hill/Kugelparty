@@ -6,7 +6,6 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const readline = require('readline/promises');
 const selfsigned = require('selfsigned');
 const QRCode = require('qrcode');
 
@@ -14,26 +13,8 @@ const PORT = Number(process.env.PORT) || 8443;
 const COLORS = ['#ff5d5d', '#4da3ff', '#ffd23f', '#43d17a', '#c77dff', '#ff9f43', '#2ed9d9', '#ff7ac6', '#b8e04a', '#c49a7a',
   '#8f8cff', '#f4f1e6', '#1fae8c', '#e0559a', '#8fd3ff', '#d9b310'];
 const MAX_PLAYERS = 16;
-// Wer steuern darf: Name und PIN liegen in admin.json (nicht im Repository)
-const ADMIN_FILE = process.env.ADMIN_FILE || path.join(__dirname, 'admin.json');
-let boss = { name: '', pin: '' };
-const cleanAdmin = a => {
-  const name = String(a?.name ?? '').trim(), pin = String(a?.pin ?? '').trim();
-  return name && name.length <= 14 && /^\d{4,8}$/.test(pin) ? { name, pin } : null;
-};
-const saveAdmin = () => fs.writeFileSync(ADMIN_FILE, JSON.stringify(boss, null, 2) + '\n');
-async function loadAdmin() {
-  try { boss = cleanAdmin(JSON.parse(fs.readFileSync(ADMIN_FILE, 'utf8'))) || boss; } catch {} // fehlt oder kaputt: neu fragen
-  if (boss.name) return;
-  console.log('Erster Start: Wer ist der Admin? Nur diese Person kann das Spiel starten und einstellen.');
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  rl.on('close', () => { if (!boss.name) { console.error('\nKein Admin festgelegt.'); process.exit(1); } });
-  let name = '', a = null;
-  while (!name || name.length > 14) name = (await rl.question('Admin-Name (höchstens 14 Zeichen): ')).trim();
-  while (!a) a = cleanAdmin({ name, pin: await rl.question('PIN (4 bis 8 Ziffern): ') });
-  boss = a; saveAdmin(); rl.close();
-}
-const ADMIN_ONLY = new Set(['measure', 'tapmode', 'swap', 'start', 'stop', 'lobby', 'more', 'less', 'set', 'kick', 'pause', 'reset', 'admin']);
+const RUN = crypto.randomBytes(6).toString('hex'); // ändert sich bei jedem Start, damit alte Seiten sich neu laden
+const ADMIN_ONLY = new Set(['measure', 'tapmode', 'swap', 'start', 'stop', 'lobby', 'more', 'less', 'set', 'kick', 'pause', 'reset', 'makeadmin']);
 const MEASURE_MS = 9000;   // danach wird auch ohne fehlende Handys ausgewertet
 const GRACE_MS = 8000;     // so lange darf ein Handy kurz weg sein
 const PICK_MS = 180000;    // … und so lange, während jemand ein Foto aussucht (iPhones trennen dabei)
@@ -111,7 +92,6 @@ let out = [], winners = [];
 let team = { score: 0, lives: 0, record: 0, isRecord: false };
 let passes = 0, nextPid = 1, nextBall = 1, measureId = 0, measureTimer = null;
 
-const pinFails = new Map(); // IP -> {n, until}: nach 5 falschen PINs eine Minute Sperre
 // ---------- Einstellungen dauerhaft speichern ----------
 const SETTINGS_FILE = process.env.SETTINGS_FILE || path.join(__dirname, 'einstellungen.json');
 const DEFAULTS = { ...settings };
@@ -128,11 +108,21 @@ function save() {
   catch (e) { console.error('Einstellungen konnten nicht gespeichert werden:', e.message); }
 }
 
+// Admin ist, wer zuerst da war. Geht er, übernimmt die Person, die am längsten dabei ist.
+const admin = () => [...players.values()].find(p => p.admin);
+function setAdmin(p) {
+  for (const q of players.values()) q.admin = q === p;
+  paused = false; // die Pause gehört zum offenen Menü des bisherigen Admins
+}
+function ensureAdmin() {
+  const next = !admin() && [...players.values()].find(p => p.res);
+  if (next) setAdmin(next);
+}
 const byPid = pid => [...players.values()].find(p => p.pid === pid);
 const send = (p, msg) => { if (p && p.res) p.res.write(`data: ${JSON.stringify(msg)}\n\n`); };
 const broadcast = msg => { for (const p of players.values()) send(p, msg); };
 const stateMsg = () => ({
-  t: 'state', phase, seats, warnings, passes, measureId, wanted, pics: picState(), loser, why, drops, booms, slow, bombId, paused, rules, team, out, winners, goals, settings, adminName: boss.name,
+  t: 'state', phase, seats, warnings, passes, measureId, wanted, pics: picState(), loser, why, drops, booms, slow, bombId, paused, rules, team, out, winners, goals, settings, adminName: admin()?.name || '',
   players: [...players.values()].map(p => ({ pid: p.pid, name: p.name, color: p.color, score: p.score || 0, lives: p.lives || 0, admin: !!p.admin, online: !!p.res })),
 });
 const pushState = () => broadcast(stateMsg());
@@ -183,7 +173,7 @@ function addBall(kind = 'm') {
   if (!seats.length) return;
   const pid = luckySeat();
   const ball = { id: nextBall, kind, color: rules.mix ? KINDS[kind].color : COLORS[(nextBall + 1) % COLORS.length], owner: 0, seq: 0 };
-  const pics = imageList(BALL_DIR);
+  const pics = [...own.balls.keys()];
   if (pics.length) ball.img = deal('kugel', pics); // auch hier: alle gleich oft
   nextBall++;
   balls.set(ball.id, ball);
@@ -192,6 +182,7 @@ function addBall(kind = 'm') {
 function removePlayer(p) {
   players.delete(p.key);
   if (p.admin) paused = false; // sonst käme niemand mehr aus der Pause
+  ensureAdmin();
   circle = circle.filter(s => s.pid !== p.pid);
   const i = seats.findIndex(s => s.pid === p.pid);
   if (i >= 0) {
@@ -201,7 +192,7 @@ function removePlayer(p) {
       if (phase === 'play') { shrink(); syncGoals(); if (out.length && seats.length === 1) endRound(null); }
     }
   }
-  if (!players.size || (!seats.length && (phase === 'play' || phase === 'check' || phase === 'over'))) { dropBalls(); seats = []; phase = 'lobby'; }
+  if (!players.size || (!seats.length && (phase === 'play' || phase === 'check' || phase === 'over' || phase === 'tap'))) { dropBalls(); seats = []; phase = 'lobby'; }
   if (phase === 'measure') maybeFinishMeasure();
   if (phase === 'tap') maybeFinishTap();
   pushState();
@@ -249,39 +240,26 @@ function maybeFinishTap() {
   if (seats.length && seats.length === players.size) { evenAngles(); phase = 'check'; }
 }
 
-const GIF_DIR = process.env.GIF_DIR || path.join(__dirname, 'public', 'gifs');
-const GIF_TYPES = { '.gif': 'image/gif', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' };
-function imageList(dir) {
-  try { return fs.readdirSync(dir).filter(f => GIF_TYPES[path.extname(f).toLowerCase()]); } catch { return []; }
-}
-const gifList = () => imageList(GIF_DIR);
-// Eigene Kugelbilder: vom Handy hochgeladen oder am PC in den Ordner gelegt
-const BALL_DIR = process.env.BALL_DIR || path.join(__dirname, 'public', 'kugeln');
+// Eigene Bilder, GIFs und Sprüche liegen nur im Arbeitsspeicher: Endet das Spiel am PC, sind sie weg.
+const TYPES = { '.gif': 'image/gif', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
+const own = { balls: new Map(), gifs: new Map(), lines: new Map() }; // Bilder: Name -> {key, data}, Sprüche: Text -> {key}; key = Handy, von dem es kommt
 const MAX_PICS = 40, MAX_OWN = 5, PIC_BYTES = 300000;
-const picOwner = new Map(); // Dateiname -> key des Handys, das es hochgeladen hat
-const picState = () => imageList(BALL_DIR).map(name => ({ name, pid: players.get(picOwner.get(name))?.pid || 0 }));
-// Rausschmeißer: eigene Bilder, GIFs und Sprüche für alle, die rausfliegen
 const GIF_BYTES = 5e6, MAX_LINES = 60, MAX_OWN_LINES = 10, LINE_LENGTH = 80;
-const LINES_FILE = process.env.LINES_FILE || path.join(__dirname, 'eigene-sprueche.json');
-const lineOwner = new Map(); // Spruch -> key des Handys
-const ownLines = () => {
-  try { const l = JSON.parse(fs.readFileSync(LINES_FILE, 'utf8')); return Array.isArray(l) ? l.filter(x => typeof x === 'string' && x) : []; } catch { return []; }
-};
-const pidOf = key => players.get(key)?.pid || 0;
-const extrasMsg = () => ({ t: 'extras', gifs: gifList().map(name => ({ name, pid: pidOf(picOwner.get(name)) })), lines: ownLines().map(text => ({ text, pid: pidOf(lineOwner.get(text)) })) });
-function saveLines(p, list) {
-  try { fs.writeFileSync(LINES_FILE, JSON.stringify(list, null, 2) + '\n'); return true; }
-  catch (e) { console.error('Sprüche konnten nicht gespeichert werden:', e.message); send(p, { t: 'lineinfo', text: 'Der PC konnte das nicht speichern.' }); return false; }
+const ownCount = (map, p) => [...map.values()].filter(x => x.key === p.key).length;
+const listOwn = (map, field) => [...map].map(([id, x]) => ({ [field]: id, pid: players.get(x.key)?.pid || 0 }));
+const picState = () => listOwn(own.balls, 'name');
+const extrasMsg = () => ({ t: 'extras', gifs: listOwn(own.gifs, 'name'), lines: listOwn(own.lines, 'text') });
+function removeOwn(p, map, id) { // eigene Sachen, der Admin alle
+  return map.has(id) && (p.admin || map.get(id).key === p.key) && map.delete(id);
 }
 function addLine(p, raw) {
-  const text = String(raw ?? '').replace(/[\p{Cc}\s]+/gu, ' ').trim().slice(0, LINE_LENGTH), list = ownLines();
-  const no = !text ? 'Schreib erst einen Spruch.' : list.includes(text) ? 'Den Spruch gibt es schon.'
-    : list.length >= MAX_LINES ? `Es sind schon ${MAX_LINES} Sprüche da. Lösch erst einen.`
-    : !p.admin && list.filter(x => lineOwner.get(x) === p.key).length >= MAX_OWN_LINES ? `Du hast schon ${MAX_OWN_LINES} Sprüche. Lösch erst einen.` : '';
+  const text = String(raw ?? '').replace(/[\p{Cc}\s]+/gu, ' ').trim().slice(0, LINE_LENGTH);
+  const no = !text ? 'Schreib erst einen Spruch.' : own.lines.has(text) ? 'Den Spruch gibt es schon.'
+    : own.lines.size >= MAX_LINES ? `Es sind schon ${MAX_LINES} Sprüche da. Lösch erst einen.`
+    : !p.admin && ownCount(own.lines, p) >= MAX_OWN_LINES ? `Du hast schon ${MAX_OWN_LINES} Sprüche. Lösch erst einen.` : '';
   if (no) return send(p, { t: 'lineinfo', text: no });
-  if (!saveLines(p, [...list, text])) return;
-  lineOwner.set(text, p.key);
-  send(p, { t: 'lineinfo', ok: true, text: 'Gespeichert ✓' });
+  own.lines.set(text, { key: p.key });
+  send(p, { t: 'lineinfo', ok: true, text: 'Hinzugefügt ✓' });
   broadcast(extrasMsg());
 }
 // Dateityp am Inhalt erkennen, nicht am Namen
@@ -290,14 +268,11 @@ function imageType(d) {
   return at(0, 'GIF87a') || at(0, 'GIF89a') ? '.gif' : at(0, 'RIFF') && at(8, 'WEBP') ? '.webp' : at(0, '\xff\xd8\xff') ? '.jpg' : null;
 }
 function savePic(p, data, gif) {
-  const dir = gif ? GIF_DIR : BALL_DIR, list = imageList(dir), type = imageType(data);
-  if (list.length >= MAX_PICS) return [409, `Es sind schon ${MAX_PICS} Bilder da. Lösch erst eins.`];
-  if (!p.admin && list.filter(n => picOwner.get(n) === p.key).length >= MAX_OWN) return [409, `Du hast schon ${MAX_OWN} Bilder. Lösch erst eins.`];
+  const map = gif ? own.gifs : own.balls, type = imageType(data);
+  if (map.size >= MAX_PICS) return [409, `Es sind schon ${MAX_PICS} Bilder da. Lösch erst eins.`];
+  if (!p.admin && ownCount(map, p) >= MAX_OWN) return [409, `Du hast schon ${MAX_OWN} Bilder. Lösch erst eins.`];
   if (!type || (!gif && type !== '.jpg')) return [400, 'Das ist kein Bild.'];
-  const name = crypto.randomBytes(8).toString('hex') + type;
-  try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name), data); }
-  catch (e) { console.error('Bild konnte nicht gespeichert werden:', e.message); return [500, 'Der PC konnte das Bild nicht speichern.']; }
-  picOwner.set(name, p.key);
+  map.set(crypto.randomBytes(8).toString('hex') + type, { key: p.key, data });
   if (gif) broadcast(extrasMsg()); else pushState();
   return [204, ''];
 }
@@ -318,8 +293,8 @@ function sendBoom(pid) {
   catch (e) { console.error('sprueche.json ist nicht lesbar:', e.message); }
   const lines = (key, fallback) => { const l = Array.isArray(texts[key]) ? texts[key].filter(x => typeof x === 'string' && x) : []; return l.length ? l : [fallback]; };
   send(byPid(pid), {
-    t: 'boom', pic: deal('bild', ['explosion', 'affe', ...gifList()]),
-    line: deal('spruch', [...new Set([...lines('sprueche', 'Du hast alles ruiniert, du Loser!'), ...ownLines()])]), end: deal('schluss', lines('affeZumSchluss', 'Schäm dich.')),
+    t: 'boom', pic: deal('bild', ['explosion', 'affe', ...own.gifs.keys()]),
+    line: deal('spruch', [...new Set([...lines('sprueche', 'Du hast alles ruiniert, du Loser!'), ...own.lines.keys()])]), end: deal('schluss', lines('affeZumSchluss', 'Schäm dich.')),
   });
 }
 // Fliegen Leute raus, werden Murmeln und Kreise im gleichen Verhältnis weniger (mindestens 1)
@@ -443,12 +418,10 @@ function handle(p, m) {
       if (m.k === 'circles' && phase === 'play') syncGoals();
       pushState();
       return;
-    case 'admin': {
-      const a = cleanAdmin(m);
-      if (!a) return;
-      boss = a; p.name = a.name;
-      try { saveAdmin(); } catch (e) { console.error('admin.json konnte nicht gespeichert werden:', e.message); }
-      send(p, { t: 'adminok', name: a.name });
+    case 'makeadmin': {
+      const q = byPid(m.pid);
+      if (!q?.res || q === p) return;
+      setAdmin(q);
       return pushState();
     }
     case 'reset':
@@ -457,25 +430,14 @@ function handle(p, m) {
       return pushState();
     case 'extras': return send(p, extrasMsg());
     case 'addline': return addLine(p, m.text);
-    case 'delline': {
-      const list = ownLines();
-      if (!list.includes(m.text) || !(p.admin || lineOwner.get(m.text) === p.key)) return;
-      if (saveLines(p, list.filter(x => x !== m.text))) { lineOwner.delete(m.text); broadcast(extrasMsg()); }
-      return;
-    }
-    case 'delgif':
-      if (!gifList().includes(m.name) || !(p.admin || picOwner.get(m.name) === p.key)) return;
-      try { fs.unlinkSync(path.join(GIF_DIR, m.name)); picOwner.delete(m.name); } catch (e) { console.error('Bild konnte nicht gelöscht werden:', e.message); }
-      return broadcast(extrasMsg());
+    case 'delline': if (removeOwn(p, own.lines, m.text)) broadcast(extrasMsg()); return;
+    case 'delgif': if (removeOwn(p, own.gifs, m.name)) broadcast(extrasMsg()); return;
     case 'picking':
       p.picking = m.on === true;
       // Die Meldung kann auch erst ankommen, wenn die Verbindung schon weg ist
       if (p.picking && !p.res && phase !== 'play') { clearTimeout(p.timer); p.timer = setTimeout(() => removePlayer(p), PICK_MS); }
       return;
-    case 'delpic':
-      if (!imageList(BALL_DIR).includes(m.name) || !(p.admin || picOwner.get(m.name) === p.key)) return;
-      try { fs.unlinkSync(path.join(BALL_DIR, m.name)); picOwner.delete(m.name); } catch (e) { console.error('Kugelbild konnte nicht gelöscht werden:', e.message); }
-      return pushState();
+    case 'delpic': if (removeOwn(p, own.balls, m.name)) pushState(); return;
     case 'pause': paused = phase === 'play' && m.on === true; return pushState();
     case 'kick': {
       const q = byPid(m.pid);
@@ -583,16 +545,16 @@ const server = https.createServer(certificate(ips.map(i => i.ip).sort()), async 
   if (req.method === 'GET' && u.pathname === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-    return res.end(html.replace('"%ADMIN%"', () => JSON.stringify(boss.name).replace(/</g, '\\u003c')));
+    return res.end(html.replace('%RUN%', RUN));
   }
   if (req.method === 'GET' && /^\/(gifs|kugeln)\//.test(u.pathname)) {
-    // Nur Dateien, die wirklich im Ordner liegen – so kommt niemand an andere Dateien
-    const dir = u.pathname.startsWith('/gifs/') ? GIF_DIR : BALL_DIR, list = imageList(dir);
     let name = '';
     try { name = decodeURIComponent(u.pathname.split('/')[2]); } catch {}
-    if (!list.includes(name)) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'Content-Type': GIF_TYPES[path.extname(name).toLowerCase()], 'Cache-Control': 'max-age=3600', 'X-Content-Type-Options': 'nosniff' });
-    return fs.createReadStream(path.join(dir, name)).on('error', () => res.destroy()).pipe(res);
+    const pic = (u.pathname.startsWith('/gifs/') ? own.gifs : own.balls).get(name);
+    if (!pic) { res.writeHead(404); return res.end(); }
+    // no-store: Auch die Handys heben die Bilder nicht auf
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(name)], 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(pic.data);
   }
   if (req.method === 'GET' && u.pathname === '/affe.jpg') {
     res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=86400' });
@@ -606,18 +568,9 @@ const server = https.createServer(certificate(ips.map(i => i.ip).sort()), async 
   if (req.method === 'GET' && u.pathname === '/events') {
     const key = cleanKey(u.searchParams.get('key'));
     if (!key) { res.writeHead(400); return res.end(); }
-    const isBoss = (u.searchParams.get('name') || '').trim().toLowerCase() === boss.name.toLowerCase();
-    if (isBoss) {
-      const ip = req.socket.remoteAddress, f = pinFails.get(ip) || { n: 0, until: 0 };
-      const locked = Date.now() < f.until, pin = (u.searchParams.get('pin') || '').trim();
-      if (locked || pin !== boss.pin) {
-        // Ohne PIN zählt nicht: Alte, noch offene Tabs verbinden sich von selbst immer wieder neu
-        if (!locked && pin && ++f.n >= 5) { f.n = 0; f.until = Date.now() + 60000; }
-        pinFails.set(ip, f);
-        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
-        return res.end(`data: {"t":"pin","locked":${Date.now() < f.until}}\n\n`);
-      }
-      pinFails.delete(ip);
+    if (u.searchParams.get('run') !== RUN) { // Seite von einem früheren Start
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+      return res.end('data: {"t":"reload"}\n\n');
     }
     let p = players.get(key);
     if (!p && players.size >= MAX_PLAYERS) {
@@ -630,15 +583,10 @@ const server = https.createServer(certificate(ips.map(i => i.ip).sort()), async 
       players.set(key, p);
     }
     p.name = (u.searchParams.get('name') || '').trim().slice(0, 14) || `Spieler ${p.pid}`;
-    // Wer die richtige PIN hat, ist Admin und löst ein älteres Admin-Handy ab
-    p.admin = isBoss;
-    if (isBoss) {
-      p.name = boss.name;
-      for (const q of players.values()) if (q !== p && q.admin) { q.admin = false; q.name = boss.name + ' 2'; }
-    }
     clearTimeout(p.timer);
     if (p.res) p.res.end();
     p.res = res;
+    ensureAdmin();
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
     send(p, { t: 'hello', pid: p.pid, url, balls: [...balls.values()].filter(b => b.owner === p.pid) });
     pushState();
@@ -680,10 +628,11 @@ server.on('error', e => {
   console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} ist belegt – läuft das Spiel schon?` : e);
   process.exit(1);
 });
-loadAdmin().then(() => server.listen(PORT, '0.0.0.0', async () => {
+server.listen(PORT, '0.0.0.0', async () => {
   console.log(await QRCode.toString(url, { type: 'terminal', small: true }));
   console.log(`Murmelkreis läuft:  ${url}\nQR-Code mit den Handys scannen (gleiches WLAN).`);
   const rest = ips.filter(i => !url.includes(i.ip));
   if (rest.length) console.log('Falls das nicht klappt, andere Adressen: ' + rest.map(i => `${i.ip} (${i.name})`).join(', '));
+  console.log('Wer zuerst beitritt, ist Admin und kann das im Spiel weitergeben.');
   console.log('Beenden mit Strg+C.');
-}));
+});

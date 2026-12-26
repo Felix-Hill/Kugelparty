@@ -47,13 +47,13 @@
   .seg small { display:block; color:var(--dim); margin-bottom:6px; }
   .seg button[aria-pressed=true] { background:var(--go); color:#241c00; }
   .seg button, #kick button { padding:11px 8px; font-size:15px; }
+  #kick span { min-width:0; overflow-wrap:anywhere; } #kick div div { flex-shrink:0; padding:0; }
   #kick div { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0; }
   #safe { position:fixed; top:0; height:env(safe-area-inset-top); visibility:hidden; }
   .sum { text-align:center; color:var(--ink); }
   .seg p { margin:6px 0 0; font-size:14px; }
   #sRules { z-index:7 !important; }
   #sRules .seg { background:#1a2a36; padding:14px; border-radius:16px; } #sRules .seg small { color:var(--ink); font-size:17px; font-weight:700; }
-  #adminForm { display:grid; gap:8px; } #adminForm input { width:100%; padding:11px 14px; }
   .slide input { width:100%; padding:14px 0; background:none; accent-color:var(--go); touch-action:pan-y; } .slide output { color:var(--go); }
   #winCard { border-radius:22px; padding:20px 18px; text-align:center; background:var(--go); color:#241c00; } #winCard strong { display:block; font-size:40px; line-height:1.1; overflow-wrap:anywhere; }
   .stepper { display:flex; align-items:center; gap:10px; } .stepper span { flex:1; text-align:center; font-weight:600; }
@@ -126,7 +126,6 @@
   <h1>Murmelkreis</h1>
   <p>Setzt euch in einen Kreis und haltet die Handys flach. Hast du einen gelben Kreis, ruf nach einer Murmel! Roll sie hinein und gib sie weiter, das gibt einen Punkt. Fällt sie hinten runter, ist die Runde vorbei.</p>
   <input id="name" maxlength="14" placeholder="Dein Name" autocomplete="off" aria-label="Dein Name">
-  <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="Admin-PIN" autocomplete="off" aria-label="Admin-PIN" hidden>
   <button class="go">Mitspielen</button>
   <p>Falls gefragt wird: Zugriff auf Bewegungssensoren erlauben und die Bildschirmdrehung sperren.</p>
   <p id="joinErr" style="color:#ffb86b"></p>
@@ -136,6 +135,7 @@
   <h2 id="lobbyTitle"></h2>
   <div id="people"></div>
   <p class="noadm waitAdmin"></p>
+  <p class="adm">👑 Du bist Admin: Du startest das Spiel und stellst es ein. Weitergeben kannst du das unten über „Admin“.</p>
   <button class="go adm" data-send="measure">Sitzplätze per Kompass messen</button>
   <button class="adm" data-send="tapmode">Sitzplätze reihum antippen</button>
   <button class="openPics">Eigene Kugelbilder</button>
@@ -224,6 +224,7 @@
   <h2>Eigene Kugelbilder</h2>
   <div id="picList">
     <p id="picText"></p>
+    <p>Die Bilder gelten nur, solange das Spiel am PC läuft. Danach sind sie gelöscht.</p>
     <div id="picGrid" class="grid"></div>
   </div>
   <button id="picAdd">Foto aussuchen</button>
@@ -240,7 +241,7 @@
 
 <div class="screen" id="sKicks" hidden>
   <h2>Eigene Rausschmeißer</h2>
-  <p>Das bekommt zu sehen, wer rausfliegt oder verliert. Alle Bilder und alle Sprüche kommen gleich oft dran.</p>
+  <p>Das bekommt zu sehen, wer rausfliegt oder verliert. Alle Bilder und alle Sprüche kommen gleich oft dran. Wird das Spiel am PC beendet, sind eure eigenen gelöscht.</p>
   <div><h3>Bilder und GIFs</h3><p id="gifText"></p><div id="gifGrid" class="grid"></div></div>
   <button id="gifAdd">Bild oder GIF aussuchen</button>
   <input type="file" id="gifFile" accept="image/*" hidden>
@@ -261,10 +262,6 @@
   <div class="seg" data-k="speed"><small>Tempo der Murmel</small><div class="row"><button>Langsam</button><button>Normal</button><button>Schnell</button></div></div>
   <div class="seg" data-k="goal"><small>Zielkreis</small><div class="row"><button>Klein</button><button>Normal</button><button>Groß</button></div></div>
   <div class="seg" data-k="power"><small>Ruck zum Werfen</small><div class="row"><button>Leicht</button><button>Normal</button><button>Kräftig</button></div></div>
-  <form class="seg" id="adminForm"><small>Admin-Name und PIN</small>
-    <input id="newName" maxlength="14" autocomplete="off" aria-label="Neuer Admin-Name">
-    <input id="newPin" type="password" inputmode="numeric" maxlength="8" placeholder="Neue PIN (4 bis 8 Ziffern)" autocomplete="off" aria-label="Neue PIN">
-    <button>Speichern</button><p id="adminInfo"></p></form>
   <button data-send="reset">Einstellungen auf Standard</button>
   <div class="seg"><small>Mitspieler</small><div id="kick"></div></div>
 </div>
@@ -304,7 +301,7 @@ function summary() {
   return [n === 1 ? '1 Murmel' : n + ' Murmeln', s.mix && 'drei Sorten', ['', 'tickende Bombe', 'heiße Kartoffel'][s.bomb], s.lives && (s.lives === 1 ? (s.team ? '1 Leben' : 'sofort raus') : s.lives + ' Leben'), s.team ? 'Team-Punkte' : 'jeder für sich', s.lives && !s.team && s.win && 'meiste Punkte gewinnen', s.minus && `−${[0, 1, 2, 3, 5][s.minus]} pro Patzer`, s.goalTime && `Kreise ${[0, 10, 15, 20, 30, 60][s.goalTime]} s`, s.front && 'vorne offen'].filter(Boolean).join(' · ');
 }
 // Während der Admin etwas umstellt, pausiert die Runde für alle
-$('gear').onclick = () => { $('sAdmin').hidden = false; $('sAdmin').scrollTop = 0; $('newName').value = st.adminName; $('newPin').value = $('adminInfo').textContent = ''; if (st.phase === 'play') post({ t: 'pause', on: true }); };
+$('gear').onclick = () => { $('sAdmin').hidden = false; $('sAdmin').scrollTop = 0; kickAsk = ''; renderAdmin(); if (st.phase === 'play') post({ t: 'pause', on: true }); };
 $('closeAdmin').onclick = () => { $('sAdmin').hidden = true; post({ t: 'pause', on: false }); };
 document.querySelectorAll('.seg[data-k]').forEach(g => g.querySelectorAll('button').forEach((b, v) => { b.onclick = () => post({ t: 'set', k: g.dataset.k, v }); }));
 document.querySelectorAll('[data-circ]').forEach(b => { b.onclick = () => post({ t: 'set', k: 'circles', v: clamp(st.settings.circles + +b.dataset.circ, 0, 8) }); });
@@ -325,23 +322,23 @@ function renderSliders() {
   }
   document.querySelector('.seg[data-k=bombReset]').hidden = !s.bomb;
 }
-$('adminForm').onsubmit = e => {
-  e.preventDefault();
-  const name = $('newName').value.trim(), pin = $('newPin').value.trim();
-  if (!name || !/^\d{4,8}$/.test(pin)) { $('adminInfo').textContent = 'Bitte einen Namen und eine PIN mit 4 bis 8 Ziffern eingeben.'; return; }
-  post({ t: 'admin', name, pin });
-};
-let kickAsk = 0;
+let kickAsk = '';
 function renderAdmin() {
   renderSliders();
   $('roundRow').hidden = !st.seats.length || !['check', 'over', 'play'].includes(st.phase);
   $('stopBtn').hidden = st.phase !== 'play';
   document.querySelectorAll('.seg[data-k]').forEach(g => g.querySelectorAll('button').forEach((b, v) => b.setAttribute('aria-pressed', st.settings[g.dataset.k] === v)));
   $('kick').replaceChildren(...st.players.filter(p => p.pid !== me).map(p => {
-    const d = document.createElement('div'), n = document.createElement('span'), b = document.createElement('button');
-    n.textContent = p.name + (p.online ? '' : ' (offline)'); b.textContent = kickAsk === p.pid ? 'Wirklich?' : 'Entfernen';
-    b.onclick = () => { if (kickAsk === p.pid) { kickAsk = 0; post({ t: 'kick', pid: p.pid }); } else { kickAsk = p.pid; renderAdmin(); } };
-    d.append(n, b); return d;
+    const d = document.createElement('div'), n = document.createElement('span'), row = document.createElement('div');
+    n.textContent = p.name + (p.online ? '' : ' (offline)');
+    const ask = (label, t) => { // erst nachfragen, dann machen
+      const b = document.createElement('button'), id = t + p.pid; b.textContent = kickAsk === id ? 'Wirklich?' : label;
+      b.onclick = () => { if (kickAsk === id) { kickAsk = ''; post({ t, pid: p.pid }); } else { kickAsk = id; renderAdmin(); } };
+      row.append(b);
+    };
+    if (p.online) ask('Zum Admin machen', 'makeadmin');
+    ask('Entfernen', 'kick');
+    d.append(n, row); return d;
   }));
 }
 $('tapBtn').onclick = () => post({ t: 'tap' });
@@ -431,7 +428,7 @@ $('picSave').onclick = async () => {
     // Neu gespeichert: klein, und ohne Ort und Datum aus dem Originalfoto
     const blob = await new Promise(r => $('cropCv').toBlob(r, 'image/jpeg', .88));
     const r = await fetch('/kugel?key=' + key, { method: 'POST', body: blob });
-    $('picInfo').textContent = r.ok ? 'Gespeichert ✓' : await r.text();
+    $('picInfo').textContent = r.ok ? 'Hinzugefügt ✓' : await r.text();
     if (r.ok) editPic(null);
   } catch { $('picInfo').textContent = 'Hochladen hat nicht geklappt. Versuch es noch einmal.'; }
   $('picSave').disabled = false;
@@ -480,7 +477,7 @@ $('gifFile').onchange = async () => {
     else if (data.size > 5e6) info('Das GIF ist zu groß. Höchstens 5 MB gehen.');
     else {
       const r = await fetch('/gif?key=' + key, { method: 'POST', body: data });
-      info(r.ok ? 'Gespeichert ✓' : await r.text());
+      info(r.ok ? 'Hinzugefügt ✓' : await r.text());
     }
   } catch { info('Hochladen hat nicht geklappt. Versuch es noch einmal.'); }
   $('gifFile').value = ''; $('gifAdd').disabled = false;
@@ -576,10 +573,7 @@ async function measure(id) {
 
 // ---------- Beitreten ----------
 $('name').value = store.get('mname') || '';
-let adminName = "%ADMIN%"; // setzt der Server ein
-const isBoss = () => $('name').value.trim().toLowerCase() === adminName.toLowerCase();
-const showPin = () => { $('pin').hidden = !isBoss(); };
-$('name').addEventListener('input', showPin); showPin();
+const RUN = '%RUN%'; // setzt der Server ein
 $('sJoin').onsubmit = async e => {
   e.preventDefault();
   if (joined) return;
@@ -596,7 +590,7 @@ $('sJoin').onsubmit = async e => {
 };
 let es, lastErr;
 function connect() {
-  es = new EventSource(`/events?key=${key}&name=${encodeURIComponent($('name').value)}${isBoss() ? '&pin=' + encodeURIComponent($('pin').value) : ''}`);
+  es = new EventSource(`/events?key=${key}&name=${encodeURIComponent($('name').value)}&run=${RUN}`);
   es.onopen = () => { $('offline').hidden = true; };
   es.onerror = () => {
     $('offline').hidden = false;
@@ -645,18 +639,10 @@ function onMsg(m) {
   }
   else if (m.t === 'goals') setGoals(m.goals);
   else if (m.t === 'score') { const p = P(m.pid); if (p) p.score = m.score; st.team.score = m.team; }
-  else if (m.t === 'pin') {
-    es.close(); joined = false; $('offline').hidden = true; $('pin').value = '';
-    $('joinErr').textContent = m.locked ? 'Zu viele falsche PINs. Bitte eine Minute warten.' : 'Falsche PIN.';
-  }
+  else if (m.t === 'reload') { es.close(); location.reload(); } // das Spiel wurde neu gestartet
   else if (m.t === 'boom') boom(m);
   else if (m.t === 'extras') { extras = m; renderKicks(); }
   else if (m.t === 'lineinfo') { $('lineInfo').textContent = m.text; if (m.ok) $('lineText').value = ''; }
-  else if (m.t === 'adminok') { // mit den neuen Daten neu verbinden, sonst scheitert das nächste automatische Verbinden
-    adminName = m.name; $('name').value = m.name; store.set('mname', m.name); $('pin').value = $('newPin').value.trim();
-    $('newPin').value = ''; $('adminInfo').textContent = 'Gespeichert ✓';
-    es.close(); connect();
-  }
   else if (m.t === 'full') { es.close(); joined = false; $('joinErr').textContent = 'Der Kreis ist voll (16 Personen).'; }
 }
 
@@ -804,7 +790,7 @@ function render() {
   document.querySelector('.seg[data-k=win]').hidden = !st.settings.lives || st.settings.team > 0;
   $('outHope').hidden = !st.rules.win;
   if (!admin) $('sAdmin').hidden = $('sRules').hidden = true; else renderAdmin();
-  document.querySelectorAll('.waitAdmin').forEach(e => { e.textContent = boss ? `Warte auf ${st.adminName} – nur ${st.adminName} kann starten.` : `${st.adminName} ist noch nicht da. Nur ${st.adminName} kann starten.`; });
+  document.querySelectorAll('.waitAdmin').forEach(e => { e.textContent = boss ? `Warte auf ${st.adminName} – nur ${st.adminName} kann starten.` : `${st.adminName || 'Der Admin'} ist gerade weg. Gleich übernimmt jemand anderes.`; });
   renderPics(); renderKicks();
   let scr = { lobby: 'sLobby', measure: 'sMeasure', tap: 'sTap', check: 'sCheck', play: 'play', over: 'sOver' }[st.phase];
   if (scr === 'play' && st.out.includes(me)) {
@@ -823,7 +809,7 @@ function render() {
     $('people').replaceChildren(...st.players.map(p => {
       const c = document.createElement('span');
       c.className = 'chip' + (p.online ? '' : ' off'); c.style.background = p.color;
-      c.textContent = p.name + (p.pid === me ? ' (du)' : ''); return c;
+      c.textContent = (p.admin ? '👑 ' : '') + p.name + (p.pid === me ? ' (du)' : ''); return c;
     }));
   }
   if (scr === 'sMeasure' && seenMeasure !== st.measureId) { seenMeasure = st.measureId; measure(st.measureId); }

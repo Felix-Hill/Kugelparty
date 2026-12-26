@@ -1,67 +1,144 @@
 # Murmelkreis
 
-Ein Murmelspiel für 2 bis 16 Handys im selben WLAN. Alle sitzen im Kreis und halten ihr Handy flach wie ein Tablett. Kippst du die Murmel nach links, rollt sie auf das Handy der Person, die links von dir sitzt. Mit einem Ruck nach oben wirfst du sie zur Person gegenüber. Werfen geht nur, solange mindestens 4 Leute im Spiel sind.
+Ein Partyspiel für 2 bis 16 Handys. Alle sitzen im Kreis und halten ihr Handy flach wie ein Tablett. Kippst du die Kugel nach links, rollt sie auf das Handy der Person, die links von dir sitzt. Mit einem Ruck nach oben wirfst du sie zu jemandem gegenüber.
 
-Ein Computer ist der Server. Auf den Handys läuft alles im Browser, dort muss nichts installiert werden.
+Ein Computer startet das Spiel, die Handys öffnen es im Browser. Auf den Handys muss nichts installiert werden.
+
+**Inhalt:** [Was du brauchst](#was-du-brauchst) · [Starten](#starten) · [So wird gespielt](#so-wird-gespielt) · [Einstellungen](#was-die-einstellungen-machen) · [Eigene Bilder und Sprüche](#eigene-bilder-gifs-und-sprüche) · [Dateien](#was-welche-datei-macht) · [Probleme](#wenn-etwas-nicht-klappt)
+
+## Was du brauchst
+
+| Was | Wofür |
+|---|---|
+| Einen Computer (Windows, Mac oder Linux) | Er verbindet die Handys und muss beim Spielen anbleiben. |
+| [Node.js](https://nodejs.org), Version 18 oder neuer | Damit läuft das Spiel auf dem Computer. Kostenlos, einmal installieren. |
+| 2 bis 16 Handys mit Bewegungssensoren | Am besten mit Chrome (Android) oder Safari (iPhone). |
+| Ein gemeinsames WLAN | Computer und Handys müssen im selben Netz sein. |
+| Internet beim ersten Start | Dann werden zwei kleine Zusatzpakete geladen. |
 
 ## Starten
 
-1. [Node.js](https://nodejs.org) installieren (Version 18 oder neuer).
-2. Dieses Projekt herunterladen (**Code → Download ZIP**) und entpacken.
-3. Unter Windows `start.bat` doppelklicken. Auf Mac und Linux im Projektordner:
+### Beim ersten Mal
+
+1. Node.js installieren.
+2. Hier auf GitHub auf **Code → Download ZIP** klicken und die Datei **entpacken**.
+3. **Windows:** `start.bat` doppelklicken. **Mac und Linux:** ein Terminal im Projektordner öffnen und das hier eingeben:
    ```
    npm install
    npm start
    ```
-4. Beim ersten Start im Fenster **Admin-Name und PIN** festlegen.
-5. Den QR-Code mit allen Handys scannen und einen Namen eingeben. Wer den Admin-Namen eingibt, wird nach der PIN gefragt.
+4. Fragt die Windows-Firewall nach Node.js, den Zugriff erlauben. Sonst kommen die Handys nicht durch.
 
-Der Browser warnt vor dem Zertifikat, weil es auf dem eigenen Computer erstellt wurde. Über „Erweitert“ bzw. „Details“ geht es trotzdem weiter. Ohne HTTPS geben Handys ihre Bewegungssensoren nicht frei.
+### Jedes Mal
 
-## Spielen
+1. `start.bat` doppelklicken (Mac und Linux: `npm start`). Das Fenster offen lassen, sonst ist das Spiel aus.
+2. Mit jedem Handy den **QR-Code** im Fenster scannen.
+3. Der Browser warnt vor der Seite. Über **Erweitert** oder **Details** trotzdem öffnen.
+4. Namen eingeben, **Mitspielen** tippen und den Zugriff auf die Bewegungssensoren erlauben. **Wer zuerst beitritt, ist Admin.**
+5. Am besten die Bildschirmdrehung am Handy sperren.
 
-1. Der Admin startet die Sitzplatzauswahl, per Kompass oder durch Antippen reihum. Antippen ist genauer.
-2. Unter **Spiel zusammenstellen** wählt er die Regeln und startet die Runde.
-3. Wer einen gelben Kreis auf dem Bildschirm hat, ruft nach einer Murmel, rollt sie hinein und gibt sie weiter. Das gibt Punkte.
-4. Fällt die Murmel hinten runter, hat man es vergeigt.
+### Wer ist Admin?
 
-Kombinieren lassen sich unter anderem:
+Nur der Admin kann das Spiel starten und einstellen. Admin wird automatisch, wer als Erstes beitritt. In der Lobby hat er eine 👑 vor dem Namen.
 
-- eine oder drei Murmelsorten, 1 bis 8 Murmeln, 1 bis 8 Kreise
-- tickende Bombe oder heiße Kartoffel mit einstellbarem Zünder
-- Leben, sofortiges Rausfliegen und Minuspunkte
-- Punkte einzeln oder als Team mit Rekord
-- Gewinner: wer übrig bleibt oder wer die meisten Punkte hat
-- Zeitlimit für Kreise, Wurfziele und offene Vorderkante
+- **Weitergeben:** Admin → Mitspieler → **Zum Admin machen**.
+- **Admin weg?** Verliert der Admin länger als etwa 8 Sekunden die Verbindung, übernimmt die Person, die am längsten dabei ist.
 
-## Admin ändern
+### Beenden
 
-Im Spiel über **Admin → Admin-Name und PIN**. PIN vergessen? Die Datei `admin.json` löschen und den Server neu starten, dann wird beides neu abgefragt.
+Zum Beenden das Fenster schließen oder Strg+C drücken.
 
-`admin.json`, `einstellungen.json` und der Ordner `cert` bleiben auf dem eigenen Computer. Sie stehen in `.gitignore` und gehören nicht ins Repository.
+**Warum die Warnung?** Handys geben ihre Bewegungssensoren nur für verschlüsselte Seiten frei. Das Zertifikat dafür erstellt dein Computer selbst, deshalb kennt der Browser es nicht.
 
-## Eigene Sprüche und GIFs
+## So wird gespielt
 
-Die Sprüche für den Verlierer stehen in `sprueche.json` und lassen sich dort ändern. Alle Sprüche und Bilder kommen gleich oft dran.
+1. **Plätze festlegen:** Der Admin startet die Sitzplatzauswahl. Entweder tippen alle reihum, oder die Handys messen per Kompass. Antippen ist genauer.
+2. **Kreis bekommen:** Hast du einen Kreis auf dem Bildschirm, ruf laut nach einer Kugel.
+3. **Punkt holen:** Roll die Kugel in deinen Kreis und gib sie dann weiter. Erst beim Weitergeben zählt der Punkt.
+4. **Nicht fallen lassen:** Rollt die Kugel hinten vom Handy, hast du es vergeigt.
 
-Am einfachsten geht es am Handy über **Eigene Rausschmeißer**: Bilder und GIFs (bis 5 MB) hochladen und Sprüche eintippen. Ein Tipp auf ein Bild zeigt, wie es aussieht. Löschen kann man die eigenen, der Admin alle. Die Sprüche vom Handy landen in `eigene-sprueche.json` und bleiben wie die Bilder auf dem eigenen Computer.
+| Bewegung | Was passiert |
+|---|---|
+| Nach links oder rechts kippen | Die Kugel rollt zur Person neben dir. |
+| Kugel nach vorne rollen, dann das Handy kurz nach oben rucken | Du wirfst sie zu jemandem gegenüber. Geht nur, solange mindestens 4 Leute im Spiel sind. |
+| Auf dem Bildschirm nach oben wischen | Wirft auch, falls der Ruck nicht klappt. |
+| Nach hinten kippen | Die Kugel fällt runter. |
 
-Am Computer geht es auch: GIFs in den Ordner `public/gifs` legen genügt, sie sind ab dem nächsten Patzer dabei. Die GIFs stehen in `.gitignore`, weil die meisten urheberrechtlich geschützt sind.
+## Was die Einstellungen machen
 
-## Eigene Kugelbilder
+Der Admin findet sie unter **Spiel zusammenstellen**. Alles lässt sich kombinieren und wird gespeichert.
 
-Jeder kann vom Handy aus Fotos auf die Kugeln legen: **Eigene Kugelbilder → Foto aussuchen**, zurechtschieben, fertig. Der Knopf ist in der Lobby, bei der Sitzordnung und nach jeder Runde da. Ab der nächsten Runde rollen die Bilder mit, alle gleich oft. Jeder kann 5 Bilder hochladen, der Admin mehr, insgesamt sind 40 Platz. Löschen kann man die eigenen, der Admin alle.
+| Einstellung | Was sie macht |
+|---|---|
+| Murmeln | 1 bis 8 Kugeln gleichzeitig. Fliegen Leute raus, werden es weniger. |
+| Kreise gleichzeitig | Wie viele Kreise es gibt. Automatisch heißt: einer pro Kugel. |
+| Murmelsorten | Eine Sorte oder drei: klein (3 Punkte), mittel (2) und groß (1). Jede braucht ihren eigenen Kreis. |
+| Bombe | **Tickende Bombe:** Niemand weiß, wann sie knallt. **Heiße Kartoffel:** Du siehst die Zeit, und mit jeder Weitergabe wird sie kürzer. |
+| Bombenzeit und „Bombe im Kreis“ | Wie lange die Bombe hält, und ob ein Kreis Sekunden dazugibt oder die Zeit ganz zurücksetzt. |
+| Mehrere Kreise mit derselben Murmel | Ob du mehrere Punkte sammeln darfst, bevor du die Kugel abgibst. |
+| Punkte | Jeder für sich oder als Team mit Rekord. |
+| Leben und Rausfliegen | Aus, sofort raus oder 2 bis 5 Leben. Im Team gehören die Leben allen zusammen. |
+| Wer gewinnt? | Wer übrig bleibt oder wer die meisten Punkte hat. Ohne Leben zählen immer die Punkte. |
+| Minuspunkte | Abzug für jeden Patzer. |
+| Zeitlimit für Kreise | Kommt keine Kugel rechtzeitig in den Kreis, ist das ein Patzer. |
+| Rüberwerfen zu | Zu wie vielen Leuten gegenüber du werfen kannst. |
+| Runde verloren, wenn … | Ohne Leben: bei der ersten verlorenen Kugel oder erst, wenn alle weg sind. |
+| Vorderkante | **Wand:** Die Kugel prallt vorne ab. **Offen:** Sie kann auch vorne runterfallen. |
 
-Am Computer geht es auch: Bilder in den Ordner `public/kugeln` legen. Der Ordnerinhalt steht in `.gitignore` und bleibt auf dem eigenen Computer.
+Über den Knopf **Admin** unten links gibt es außerdem:
+
+- Tempo der Kugel, Größe der Kreise und wie kräftig der Ruck zum Werfen sein muss
+- Runde oder Lobby neu starten
+- Mitspieler entfernen oder zum Admin machen
+- alle Einstellungen auf Standard setzen
+
+Während der Admin dort etwas umstellt, macht das Spiel für alle Pause.
+
+## Eigene Bilder, GIFs und Sprüche
+
+Das geht direkt am Handy, in der Lobby, bei der Sitzordnung und nach jeder Runde:
+
+- **Eigene Kugelbilder:** Foto aussuchen und zurechtschieben. Ab der nächsten Runde rollt es auf den Kugeln mit.
+- **Eigene Rausschmeißer:** Bilder, GIFs (bis 5 MB) und Sprüche für alle, die rausfliegen oder verlieren. Ein Tipp auf ein Bild zeigt, wie es aussieht.
+
+Jeder kann 5 Kugelbilder, 5 Rausschmeißer-Bilder und 10 Sprüche hinzufügen, der Admin mehr. Löschen kann man die eigenen, der Admin alle. Alles kommt gleich oft dran.
+
+Eigene Bilder, GIFs und Sprüche gelten nur, solange das Spiel läuft. Sie werden nirgends gespeichert: Wird das Fenster am Computer geschlossen, sind sie weg. Über mehrere Runden bleiben sie erhalten.
+
+Die eingebauten Sprüche stehen in `sprueche.json` und bleiben immer.
+
+## Was welche Datei macht
+
+| Datei oder Ordner | Was sie macht |
+|---|---|
+| `start.bat` | Startet das Spiel unter Windows. Prüft, ob Node.js da ist, und lädt beim ersten Mal die Zusatzpakete. |
+| `server.js` | Das Programm auf dem Computer. Es verbindet die Handys, merkt sich, wer welche Kugel hat, und zählt Punkte, Leben und die Bombenzeit. |
+| `public/index.html` | Alles, was auf den Handys läuft: Menüs, Kugel, Sensoren und Töne. |
+| `public/affe.jpg` | Der Affe, der einen auslacht. |
+| `sprueche.json` | Die eingebauten Sprüche. |
+| `package.json`, `package-lock.json` | Liste der Zusatzpakete: `qrcode` für den QR-Code, `selfsigned` für das Zertifikat. |
+| `.gitignore`, `.gitattributes` | Regeln für Git, zum Beispiel, was privat bleibt. |
+
+Diese Dateien entstehen erst beim Benutzen. Sie bleiben auf deinem Computer und kommen nicht auf GitHub:
+
+| Datei oder Ordner | Inhalt |
+|---|---|
+| `einstellungen.json` | Gespeicherte Einstellungen und Team-Rekorde |
+| `cert/` | Das Zertifikat für die verschlüsselte Verbindung |
+| `node_modules/` | Die geladenen Zusatzpakete |
 
 ## Wenn etwas nicht klappt
 
 | Problem | Lösung |
 |---|---|
-| Handy findet die Seite nicht | Gleiches WLAN? VPN ausschalten und Node.js in der Firewall erlauben. Gäste-WLANs sperren Geräte oft voneinander ab. |
-| Murmel bewegt sich nicht | Bewegungssensoren im Browser erlauben. Brave blockiert sie, Chrome und Safari sind die bessere Wahl. |
-| Sitzordnung stimmt nicht | Zwei Namen antippen, um sie zu tauschen, oder „Reihum tippen“ benutzen. |
+| „Node.js fehlt“ | Node.js installieren und `start.bat` noch einmal starten. |
+| „Port 8443 ist belegt“ | Das Spiel läuft schon in einem anderen Fenster. |
+| Handy findet die Seite nicht | Ist es im gleichen WLAN? VPN ausschalten und Node.js in der Firewall erlauben. In Gäste-WLANs sehen sich Geräte oft nicht. |
+| Kugel bewegt sich nicht | Bewegungssensoren im Browser erlauben. Brave blockiert sie, nimm lieber Chrome oder Safari. |
+| Sitzordnung stimmt nicht | Der Admin tippt zwei Namen an, um sie zu tauschen, oder nimmt „Reihum tippen“. |
+| Werfen klappt nicht | Die Kugel muss vorne in der Wurfzone sein, und es müssen mindestens 4 Leute im Spiel sein. |
 | Bildschirm dreht sich | Bildschirmdrehung am Handy sperren. |
+| Die falsche Person ist Admin | Sie gibt es weiter: Admin → Mitspieler → Zum Admin machen. Oder `start.bat` neu starten und als Erstes beitreten. |
 
 ## Bildnachweis
 
