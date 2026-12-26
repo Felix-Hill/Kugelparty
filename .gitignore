@@ -1,4 +1,7 @@
 node_modules/
+# von start.bat heruntergeladenes Node.js
+/node/
+/node-neu/
 # privat: Schlüssel und eigene Einstellungen
 cert/
 einstellungen.json

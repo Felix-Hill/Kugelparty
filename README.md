@@ -10,24 +10,35 @@ Ein Computer startet das Spiel, die Handys öffnen es im Browser. Auf den Handys
 
 | Was | Wofür |
 |---|---|
-| Einen Computer (Windows, Mac oder Linux) | Er verbindet die Handys und muss beim Spielen anbleiben. |
-| [Node.js](https://nodejs.org), Version 18 oder neuer | Damit läuft das Spiel auf dem Computer. Kostenlos, einmal installieren. |
+| Einen Computer (Windows, Mac oder Linux) | Er verbindet die Handys und muss beim Spielen anbleiben. **Nur einer für die ganze Gruppe.** |
+| [Node.js](https://nodejs.org), Version 18 oder neuer | Damit läuft das Spiel auf dem Computer. **Unter Windows lädt `start.bat` es selbst herunter**, auf Mac und Linux musst du es installieren. |
 | 2 bis 16 Handys mit Bewegungssensoren | Am besten mit Chrome (Android) oder Safari (iPhone). |
 | Ein gemeinsames WLAN | Computer und Handys müssen im selben Netz sein. |
-| Internet beim ersten Start | Dann werden zwei kleine Zusatzpakete geladen. |
+| Internet beim ersten Start | Dann werden Node.js (etwa 40 MB) und zwei kleine Zusatzpakete geladen. |
 
 ## Starten
 
 ### Beim ersten Mal
 
-1. Node.js installieren.
-2. Hier auf GitHub auf **Code → Download ZIP** klicken und die Datei **entpacken**.
-3. **Windows:** `start.bat` doppelklicken. **Mac und Linux:** ein Terminal im Projektordner öffnen und das hier eingeben:
+Das macht nur die Person, auf deren Computer das Spiel läuft. Alle anderen scannen später nur den QR-Code.
+
+**Windows**
+
+1. Hier auf GitHub auf **Code → Download ZIP** klicken.
+2. Rechtsklick auf die ZIP-Datei, dann **Alle extrahieren**.
+3. Im neuen Ordner `start.bat` doppelklicken. Warnt Windows, auf **Weitere Informationen → Trotzdem ausführen** klicken.
+4. Fragt das Fenster, ob es Node.js herunterladen soll, **J** drücken. Es kommt von nodejs.org und landet nur im Spielordner, installiert wird nichts.
+5. Fragt die Windows-Firewall nach Node.js, den Zugriff erlauben. Sonst kommen die Handys nicht durch.
+
+**Mac und Linux**
+
+1. [Node.js](https://nodejs.org) installieren (die Version mit „LTS“).
+2. Auf **Code → Download ZIP** klicken und die Datei entpacken.
+3. Ein Terminal im Projektordner öffnen und das hier eingeben:
    ```
    npm install
    npm start
    ```
-4. Fragt die Windows-Firewall nach Node.js, den Zugriff erlauben. Sonst kommen die Handys nicht durch.
 
 ### Jedes Mal
 
@@ -111,7 +122,7 @@ Die eingebauten Sprüche stehen in `sprueche.json` und bleiben immer.
 
 | Datei oder Ordner | Was sie macht |
 |---|---|
-| `start.bat` | Startet das Spiel unter Windows. Prüft, ob Node.js da ist, und lädt beim ersten Mal die Zusatzpakete. |
+| `start.bat` | Startet das Spiel unter Windows. Fehlt Node.js, lädt es das auf Nachfrage herunter, und beim ersten Mal auch die Zusatzpakete. |
 | `server.js` | Das Programm auf dem Computer. Es verbindet die Handys, merkt sich, wer welche Kugel hat, und zählt Punkte, Leben und die Bombenzeit. |
 | `public/index.html` | Alles, was auf den Handys läuft: Menüs, Kugel, Sensoren und Töne. |
 | `public/affe.jpg` | Der Affe, der einen auslacht. |
@@ -126,12 +137,14 @@ Diese Dateien entstehen erst beim Benutzen. Sie bleiben auf deinem Computer und 
 | `einstellungen.json` | Gespeicherte Einstellungen und Team-Rekorde |
 | `cert/` | Das Zertifikat für die verschlüsselte Verbindung |
 | `node_modules/` | Die geladenen Zusatzpakete |
+| `node/` | Node.js, falls `start.bat` es heruntergeladen hat |
 
 ## Wenn etwas nicht klappt
 
 | Problem | Lösung |
 |---|---|
-| „Node.js fehlt“ | Node.js installieren und `start.bat` noch einmal starten. |
+| Node.js lässt sich nicht herunterladen | Internet prüfen und `start.bat` noch einmal starten. Klappt es nicht, Node.js von [nodejs.org](https://nodejs.org) selbst installieren: die Version mit „LTS“, dann immer auf „Weiter“. |
+| Virenschutz oder Windows blockiert `start.bat` | „Trotzdem ausführen“ wählen oder Node.js selbst installieren. Dann muss `start.bat` nichts mehr herunterladen. |
 | „Port 8443 ist belegt“ | Das Spiel läuft schon in einem anderen Fenster. |
 | Handy findet die Seite nicht | Ist es im gleichen WLAN? VPN ausschalten und Node.js in der Firewall erlauben. In Gäste-WLANs sehen sich Geräte oft nicht. |
 | Kugel bewegt sich nicht | Bewegungssensoren im Browser erlauben. Brave blockiert sie, nimm lieber Chrome oder Safari. |
