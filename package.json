@@ -1,0 +1,16 @@
+{
+  "name": "murmelkreis",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Murmel-Spiel für mehrere Handys im selben WLAN",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4",
+    "selfsigned": "2.4.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

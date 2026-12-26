@@ -1,0 +1,1163 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14212b">
+<title>Murmelkreis</title>
+<style>
+  :root { --bg:#14212b; --panel:#1f3240; --ink:#f3efe4; --dim:#9fb3bf; --go:#ffd23f; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--ink);
+    font:17px/1.4 system-ui,sans-serif; -webkit-user-select:none; user-select:none; overscroll-behavior:none; }
+  [hidden] { display:none !important; }
+  .screen { position:fixed; inset:0; overflow:auto; display:flex; flex-direction:column; align-items:center;
+    gap:16px; padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); }
+  .screen > * { width:100%; max-width:420px; margin:0; flex-shrink:0; }
+  h1 { font-size:34px; line-height:1.1; } h2 { font-size:25px; line-height:1.2; }
+  p { color:var(--dim); }
+  button,input { font:inherit; border:0; border-radius:14px; padding:15px 18px; }
+  button { background:var(--panel); color:var(--ink); font-weight:600; touch-action:manipulation; }
+  button.go { background:var(--go); color:#241c00; }
+  button:disabled { opacity:.45; }
+  input { background:#fff; color:#111; -webkit-user-select:text; user-select:text; }
+  #people { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { padding:7px 13px; border-radius:99px; color:#111; font-weight:600; }
+  .off { opacity:.4; }
+  #qr { width:170px; border-radius:12px; align-self:center; }
+  #url { text-align:center; font-size:14px; word-break:break-all; }
+  #bigNum { font-size:110px; line-height:1; text-align:center; font-weight:700; color:var(--go); }
+  #tapBtn { flex:1 0 220px; font-size:30px; }
+  .ring { position:relative; width:min(100%,330px); aspect-ratio:1; align-self:center; }
+  .ring::before { content:""; position:absolute; inset:15%; border:2px dashed #41596a; border-radius:50%; }
+  .ring > button, .ring > span { font-weight:600; position:absolute; transform:translate(-50%,-50%); padding:9px 13px; border-radius:99px; color:#111;
+    max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px; }
+  .ring button.sel { outline:4px solid #fff; }
+  .lr { display:flex; justify-content:space-between; gap:12px; }
+  .lr div { flex:1; background:var(--panel); border-radius:14px; padding:10px 14px; min-width:0; overflow-wrap:anywhere; }
+  .lr div:last-child { text-align:right; }
+  .lr small { display:block; color:var(--dim); }
+  #warn { color:#ffb86b; }
+  .row { display:flex; gap:10px; } .row button { flex:1; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; touch-action:none; }
+  #gear { position:fixed; left:10px; bottom:calc(6px + env(safe-area-inset-bottom)); padding:7px 14px; font-size:14px; z-index:5; background:#35505f; }
+  body:not(.admin) .adm, body.admin .noadm { display:none !important; }
+  body.admin .screen { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  #sAdmin, #sRules { z-index:6; background:var(--bg); }
+  .seg small { display:block; color:var(--dim); margin-bottom:6px; }
+  .seg button[aria-pressed=true] { background:var(--go); color:#241c00; }
+  .seg button, #kick button { padding:11px 8px; font-size:15px; }
+  #kick div { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0; }
+  #safe { position:fixed; top:0; height:env(safe-area-inset-top); visibility:hidden; }
+  .sum { text-align:center; color:var(--ink); }
+  .seg p { margin:6px 0 0; font-size:14px; }
+  #sRules { z-index:7 !important; }
+  #sRules .seg { background:#1a2a36; padding:14px; border-radius:16px; } #sRules .seg small { color:var(--ink); font-size:17px; font-weight:700; }
+  #adminForm { display:grid; gap:8px; } #adminForm input { width:100%; padding:11px 14px; }
+  .slide input { width:100%; padding:14px 0; background:none; accent-color:var(--go); touch-action:pan-y; } .slide output { color:var(--go); }
+  #winCard { border-radius:22px; padding:20px 18px; text-align:center; background:var(--go); color:#241c00; } #winCard strong { display:block; font-size:40px; line-height:1.1; overflow-wrap:anywhere; }
+  .stepper { display:flex; align-items:center; gap:10px; } .stepper span { flex:1; text-align:center; font-weight:600; }
+  .ring.many > button, .ring.many > span { font-size:12px; padding:6px 8px; max-width:74px; }
+  @keyframes pulse { 50% { transform:scale(1.045); } }
+  @keyframes pulseChip { 50% { transform:translate(-50%,-50%) scale(1.18); } }
+  @keyframes point { 50% { transform:translateX(-16px); } }
+  @keyframes fall { 0% { left:50%; top:50%; transform:translate(-50%,-50%) scale(1); opacity:1; }
+    55% { left:var(--x); top:var(--y); transform:translate(-50%,-50%) scale(1.1); opacity:1; }
+    85%,100% { left:var(--x); top:var(--y); transform:translate(-50%,-50%) scale(0); opacity:0; } }
+  #tapCard { border-radius:22px; padding:22px 18px; text-align:center; display:grid; gap:12px; background:var(--panel); }
+  #tapCard h2 { overflow-wrap:anywhere; } #tapCard p { margin:0; color:inherit; opacity:.85; }
+  #tapCard.turn { background:#2b3f22; outline:4px solid #7dff9b; }
+  #tapCard.next { background:#12395c; outline:4px solid #4da3ff; }
+  #tapBtn { font-size:28px; padding:34px 14px; background:#7dff9b; color:#06240f; border-radius:20px; animation:pulse 1.1s ease-in-out infinite; }
+  #tapArrow { font-size:92px; line-height:.8; font-weight:700; color:#8ec5ff; animation:point .9s ease-in-out infinite; }
+  .slot { background:#2c4352; color:var(--dim) !important; } .slot.now { background:#7dff9b; color:#06240f !important; animation:pulseChip 1.1s ease-in-out infinite; }
+  #loseCard { border-radius:22px; padding:20px 18px; text-align:center; color:#111; }
+  #loseCard small { display:block; font-weight:600; font-size:16px; } #loseCard strong { display:block; font-size:44px; line-height:1.1; overflow-wrap:anywhere; }
+  .ring .lost { outline:5px solid #ff5148; z-index:2; font-size:21px !important; max-width:150px !important; padding:11px 16px !important; animation:pulseChip 1s ease-in-out infinite; }
+  .ring .dim { opacity:.45; }
+  .ring i { position:absolute; width:34px; height:34px; border-radius:50%; background:radial-gradient(circle at 32% 30%,#fff,#ffd23f 35%,#8a6500); animation:fall 2.2s ease-in infinite; z-index:3; }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
+  #boom { position:fixed; inset:0; z-index:8; overflow:hidden; background:radial-gradient(circle,#ffb300,#d32200 45%,#250000); display:grid; place-items:center; animation:shake .13s linear 40; }
+  #boom b { position:relative; z-index:2; padding:0 18px; text-align:center; font-size:46px; line-height:1.05; font-weight:900; color:#fff; text-transform:uppercase; overflow-wrap:anywhere;
+    text-shadow:4px 4px 0 #000; will-change:transform; animation:slam .5s cubic-bezier(.2,2,.4,1) both,wob .5s ease-in-out .5s infinite alternate; }
+  #boom i { position:absolute; left:var(--l); top:var(--t); font-style:normal; font-size:var(--s); opacity:0; will-change:transform,opacity; animation:blast 1.1s ease-out var(--d) 5; }
+  #boom.ape { background:#000; align-content:end; gap:10px; padding-bottom:9vh; animation:none; }
+  #boom.ape.laugh { animation:shake .16s linear infinite; }
+  #boom .face { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 40%; will-change:transform; animation:stare 2.6s ease-in both; }
+  #boom.laugh .face { animation:laugh .3s ease-in-out infinite alternate; }
+  #boom .tiles { position:absolute; inset:0; display:grid; grid-template:repeat(3,1fr)/repeat(2,1fr); }
+  #boom .tiles img { width:100%; height:100%; min-height:0; object-fit:cover; object-position:50% 40%; animation:laugh .3s ease-in-out infinite alternate; }
+  #boom .tiles img:nth-child(even) { animation-direction:alternate-reverse; }
+  #boom .eyes { animation:eyes 2.2s ease-in both !important; }
+  #boom .gif { position:relative; z-index:2; width:88%; max-height:52vh; object-fit:contain; margin:0 auto; border-radius:14px; }
+  #boom small { position:absolute; z-index:3; right:12px; bottom:10px; color:#fff; opacity:.7; }
+  @keyframes stare { from { transform:scale(1); } to { transform:scale(1.35); } }
+  @keyframes laugh { from { transform:scale(1.25) translateY(3%) rotate(-5deg); } to { transform:scale(1.4) translateY(-3%) rotate(5deg); } }
+  @keyframes eyes { from { transform:scale(1.2); } to { transform:scale(3.4) translateY(14%); } }
+  @keyframes shake { 25% { transform:translate(-14px,9px) rotate(-1.5deg); } 75% { transform:translate(13px,-10px) rotate(1.5deg); } }
+  @keyframes slam { from { transform:scale(2.5) rotate(-25deg); opacity:0; } }
+  @keyframes wob { from { transform:rotate(-4deg) scale(.95); } to { transform:rotate(4deg) scale(1.07); } }
+  @keyframes blast { 0% { transform:translate(-50%,-50%) scale(0); opacity:1; } 100% { transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1.3) rotate(400deg); opacity:0; } }
+  #sKicks { z-index:7; background:var(--bg); } #sKicks h3 { margin:6px 0 10px; }
+  #sPics { z-index:7; background:var(--bg); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(86px,1fr)); gap:14px; }
+  .grid div { display:grid; gap:6px; justify-items:center; } #gifGrid img { width:86px; height:86px; border-radius:12px; object-fit:cover; } #picGrid img { width:76px; height:76px; border-radius:50%; object-fit:cover; border:3px solid #41596a; }
+  .grid button, #lineList button { padding:7px 10px; font-size:14px; }
+  #lineList { list-style:none; padding:0; margin:12px 0 0; } #lineList li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid #2c4352; } #lineList span { min-width:0; overflow-wrap:anywhere; }
+  #lineForm { display:grid; gap:10px; } #lineForm input { width:100%; }
+  #cropCv { position:static; width:min(100%,280px); height:auto; aspect-ratio:1; align-self:center; border-radius:50%; }
+  #picEdit { display:flex; flex-direction:column; gap:14px; } #picZoom { width:100%; padding:14px 0; background:none; accent-color:var(--go); }
+  #scores .first { color:var(--go); font-weight:700; }
+  #scores, #alive { list-style:none; padding:0; } #alive b { margin-left:auto; color:#ff5d6c; } #scores li, #alive li { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #2c4352; }
+  #scores i { width:16px; height:16px; border-radius:50%; } #scores b { margin-left:auto; font-size:20px; }
+  #offline { position:fixed; left:0; right:0; top:0; padding:calc(8px + env(safe-area-inset-top)) 8px 8px; text-align:center; background:#b3382c; z-index:9; }
+  #rotate { display:none; }
+  @media (orientation:landscape) and (pointer:coarse) and (max-height:520px) {
+    #rotate { position:fixed; inset:0; z-index:10; background:var(--bg); display:grid; place-content:center; text-align:center; padding:20px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="cv" hidden></canvas>
+<div id="safe"></div>
+<button id="gear" class="adm" hidden>Admin</button>
+
+<form class="screen" id="sJoin">
+  <h1>Murmelkreis</h1>
+  <p>Setzt euch in einen Kreis und haltet die Handys flach. Hast du einen gelben Kreis, ruf nach einer Murmel! Roll sie hinein und gib sie weiter, das gibt einen Punkt. Fällt sie hinten runter, ist die Runde vorbei.</p>
+  <input id="name" maxlength="14" placeholder="Dein Name" autocomplete="off" aria-label="Dein Name">
+  <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="Admin-PIN" autocomplete="off" aria-label="Admin-PIN" hidden>
+  <button class="go">Mitspielen</button>
+  <p>Falls gefragt wird: Zugriff auf Bewegungssensoren erlauben und die Bildschirmdrehung sperren.</p>
+  <p id="joinErr" style="color:#ffb86b"></p>
+</form>
+
+<div class="screen" id="sLobby" hidden>
+  <h2 id="lobbyTitle"></h2>
+  <div id="people"></div>
+  <p class="noadm waitAdmin"></p>
+  <button class="go adm" data-send="measure">Sitzplätze per Kompass messen</button>
+  <button class="adm" data-send="tapmode">Sitzplätze reihum antippen</button>
+  <button class="openPics">Eigene Kugelbilder</button>
+  <button class="openKicks">Eigene Rausschmeißer</button>
+  <p>Beim Messen halten alle ihr Handy flach, die Oberkante zeigt zur Kreismitte.</p>
+  <img id="qr" alt="QR-Code zum Mitspielen">
+  <p id="url"></p>
+</div>
+
+<div class="screen" id="sMeasure" hidden>
+  <h2>Handy flach halten, Oberkante genau zur Kreismitte</h2>
+  <div id="bigNum"></div>
+  <p id="mInfo" style="text-align:center"></p>
+</div>
+
+<div class="screen" id="sTap" hidden>
+  <div id="tapCard"><h2 id="tapHead"></h2><div id="tapArrow" aria-hidden="true">←</div><button id="tapBtn">JA, das bin ich!</button><p id="tapText"></p></div>
+  <button id="untap">Verdrückt? Zurücknehmen</button>
+  <div id="tapRing" class="ring"></div>
+  <p id="tapInfo" style="text-align:center"></p>
+  <div class="row adm"><button data-send="tapmode">Von vorn</button><button data-send="lobby">Abbrechen</button></div>
+</div>
+
+<div class="screen" id="sCheck" hidden>
+  <h2>Sitzt ihr so?</h2>
+  <div class="lr"><div><small>← Links von dir</small><b id="nL"></b></div><div><small>Rechts von dir →</small><b id="nR"></b></div></div>
+  <div id="ring" class="ring"></div>
+  <p id="warn"></p>
+  <p class="adm">Falsch? Zwei Namen antippen, um sie zu tauschen.</p>
+  <p class="noadm waitAdmin"></p>
+  <p class="sum"></p>
+  <button class="go adm" data-send="start">Stimmt, los geht’s</button>
+  <button class="adm openRules">Spiel zusammenstellen</button>
+  <button class="openPics">Eigene Kugelbilder</button>
+  <button class="openKicks">Eigene Rausschmeißer</button>
+  <div class="row adm"><button data-send="measure">Neu messen</button><button data-send="tapmode">Reihum tippen</button></div>
+</div>
+
+<div class="screen" id="sOver" hidden>
+  <div id="winCard"><small id="winTop"></small><strong id="winName"></strong></div>
+  <h2 id="overTitle">Runde beendet</h2>
+  <div id="loseCard"><small id="loseTop"></small><strong id="loseName"></strong><small id="loseWhere"></small></div>
+  <div id="overRing" class="ring"></div>
+  <p class="sum"></p>
+  <button class="go adm" data-send="start">Neue Runde</button>
+  <button class="adm openRules">Spiel zusammenstellen</button>
+  <p id="overInfo" style="text-align:center"></p>
+  <ul id="scores"></ul>
+  <p class="noadm waitAdmin"></p>
+  <button class="openPics">Eigene Kugelbilder</button>
+  <button class="openKicks">Eigene Rausschmeißer</button>
+  <button class="adm" data-send="lobby">Sitzplätze ändern</button>
+</div>
+
+<div class="screen" id="sOut" hidden>
+  <h2>Du bist raus!</h2>
+  <p id="outHope">Gewinnen kannst du trotzdem noch: Am Ende zählen die meisten Punkte!</p>
+  <p>Schau zu und feuer die anderen an. In der nächsten Runde bist du wieder dabei.</p>
+  <ul id="alive"></ul>
+</div>
+
+<div class="screen" id="sRules" hidden>
+  <h2>Spiel zusammenstellen</h2>
+  <p>Kombinier, was du willst. Gilt ab der nächsten Runde. Anzahl der Kreise, Wurfziele und Vorderkante gelten sofort.</p>
+  <button class="go" id="closeRules">Fertig</button>
+  <div class="seg"><small>Murmeln</small><div class="stepper"><button data-send="less" aria-label="Weniger Murmeln">−</button><span class="count"></span><button data-send="more" aria-label="Mehr Murmeln">+</button></div></div>
+  <div class="seg"><small>Kreise gleichzeitig</small><div class="stepper"><button data-circ="-1" aria-label="Weniger Kreise">−</button><span class="circ"></span><button data-circ="1" aria-label="Mehr Kreise">+</button></div><p>Höchstens einer pro Person. Automatisch heißt: einer pro Murmel.</p></div>
+  <div class="seg" data-k="mix"><small>Murmelsorten</small><div class="row"><button>Eine Sorte</button><button>Drei Sorten</button></div><p>Klein (3 Punkte), mittel (2) und groß (1). Jede rollt anders und braucht ihren eigenen Kreis. Mindestens 3 Murmeln.</p></div>
+  <div class="seg" data-k="bomb"><small>Bombe</small><div class="row"><button>Keine</button><button>Tickende Bombe</button><button>Heiße Kartoffel</button></div><p>Tickende Bombe: Niemand weiß, wann sie knallt. Heiße Kartoffel: Jeder hat gleich viel Zeit, aber mit jeder Weitergabe wird sie kürzer. Ein Kreis bringt Extra-Sekunden.</p></div>
+  <div class="seg slide" data-slide="bombTime"><small>Knallt spätestens nach: <output></output></small><input type="range" min="5" max="90" step="1" aria-label="Knallt spätestens nach"><p>Der genaue Moment bleibt geheim: irgendwann zwischen einem Drittel und der vollen Zeit.</p></div>
+  <div class="seg slide" data-slide="potatoTime"><small>Haltezeit am Anfang: <output></output></small><input type="range" min="3" max="30" step="1" aria-label="Haltezeit am Anfang"><p>Mit jeder Weitergabe wird sie etwas kürzer.</p></div>
+  <div class="seg" data-k="bombReset"><small>Bombe im Kreis</small><div class="row"><button>Sekunden dazu</button><button>Komplett zurücksetzen</button></div></div>
+  <div class="seg slide" data-slide="bombAdd"><small>Extra-Zeit pro Kreis: <output></output></small><input type="range" min="0" max="30" step="1" aria-label="Extra-Zeit pro Kreis"></div>
+  <div class="seg" data-k="multi"><small>Mehrere Kreise mit derselben Murmel</small><div class="row"><button>Nein, erst abgeben</button><button>Ja, sammeln</button></div><p>Ja: Du kannst mehrere Kreise nacheinander holen und kassierst alles beim Weitergeben. Nein: Pro Besuch zählt nur ein Kreis.</p></div>
+  <div class="seg" data-k="team"><small>Punkte</small><div class="row"><button>Jeder für sich</button><button>Als Team</button></div><p>Als Team zählt alles zusammen, und ihr jagt euren Rekord.</p></div>
+  <div class="seg" data-k="lives"><small>Leben und Rausfliegen</small><div class="row"><button>Aus</button><button>Sofort raus</button><button>2</button><button>3</button><button>4</button><button>5</button></div><p>Sofort raus: Ein Patzer, und du bist draußen. Jeder für sich: Wer keine Leben mehr hat, fliegt raus, und der Letzte gewinnt. Als Team: Die Leben gehören allen zusammen.</p></div>
+  <div class="seg" data-k="win"><small>Wer gewinnt?</small><div class="row"><button>Wer übrig bleibt</button><button>Die meisten Punkte</button></div><p>Bei den meisten Punkten kann auch jemand gewinnen, der schon rausgeflogen ist.</p></div>
+  <div class="seg" data-k="minus"><small>Minuspunkte, wenn man es vergeigt</small><div class="row"><button>Aus</button><button>−1</button><button>−2</button><button>−3</button><button>−5</button></div><p>Für jede Murmel, die runterfällt oder explodiert, und für jeden abgelaufenen Kreis. Lohnt sich vor allem mit Leben oder mehreren Murmeln.</p></div>
+  <div class="seg" data-k="goalTime"><small>Zeitlimit für Kreise (Sekunden)</small><div class="row"><button>Aus</button><button>10</button><button>15</button><button>20</button><button>30</button><button>60</button></div><p>Kommt bis dahin keine Murmel in den Kreis, ist das Spiel vorbei. Mit Leben kostet es stattdessen ein Leben.</p></div>
+  <div class="seg" data-k="targets"><small>Rüberwerfen zu</small><div class="row"><button>1 Person</button><button>2</button><button>3</button><button>5</button><button>Allen</button></div><p>Immer die Leute, die dir am ehesten gegenüber sitzen. Die direkten Nachbarn erreichst du durch Rollen. Sind nur noch 3 Leute oder weniger drin, kann niemand mehr werfen.</p></div>
+  <div class="seg" data-k="lose"><small>Ohne Leben: Runde verloren, wenn …</small><div class="row"><button>die erste Murmel weg ist</button><button>alle Murmeln weg sind</button></div></div>
+  <div class="seg" data-k="front"><small>Vorderkante</small><div class="row"><button>Wand (leichter)</button><button>Offen (schwerer)</button></div></div>
+</div>
+
+<div class="screen" id="sPics" hidden>
+  <h2>Eigene Kugelbilder</h2>
+  <div id="picList">
+    <p id="picText"></p>
+    <div id="picGrid" class="grid"></div>
+  </div>
+  <button id="picAdd">Foto aussuchen</button>
+  <input type="file" id="picFile" accept="image/*" hidden>
+  <div id="picEdit" hidden>
+    <p>Schieb das Bild mit dem Finger zurecht.</p>
+    <canvas id="cropCv" width="256" height="256"></canvas>
+    <label>Größe<input type="range" id="picZoom" min="1" max="4" step="0.01"></label>
+    <div class="row"><button id="picCancel">Abbrechen</button><button class="go" id="picSave">Auf die Kugel!</button></div>
+  </div>
+  <p id="picInfo" role="status" style="color:#ffb86b"></p>
+  <button class="go" id="closePics">Fertig</button>
+</div>
+
+<div class="screen" id="sKicks" hidden>
+  <h2>Eigene Rausschmeißer</h2>
+  <p>Das bekommt zu sehen, wer rausfliegt oder verliert. Alle Bilder und alle Sprüche kommen gleich oft dran.</p>
+  <div><h3>Bilder und GIFs</h3><p id="gifText"></p><div id="gifGrid" class="grid"></div></div>
+  <button id="gifAdd">Bild oder GIF aussuchen</button>
+  <input type="file" id="gifFile" accept="image/*" hidden>
+  <p id="gifInfo" role="status" style="color:#ffb86b"></p>
+  <div><h3>Sprüche</h3>
+    <form id="lineForm"><input id="lineText" maxlength="80" placeholder="Dein Spruch" autocomplete="off" aria-label="Dein Spruch"><button>Spruch hinzufügen</button></form>
+    <p id="lineInfo" role="status" style="color:#ffb86b"></p>
+    <ul id="lineList"></ul></div>
+  <button class="go" id="closeKicks">Fertig</button>
+</div>
+
+<div class="screen" id="sAdmin" hidden>
+  <h2>Admin</h2>
+  <button class="go" id="closeAdmin">Fertig</button>
+  <div class="row" id="roundRow"><button data-send="start" data-close>Runde neu starten</button><button data-send="stop" data-close id="stopBtn">Runde beenden</button></div>
+  <button data-send="lobby" data-close>Lobby neu starten</button>
+  <button class="openRules">Spiel zusammenstellen</button>
+  <div class="seg" data-k="speed"><small>Tempo der Murmel</small><div class="row"><button>Langsam</button><button>Normal</button><button>Schnell</button></div></div>
+  <div class="seg" data-k="goal"><small>Zielkreis</small><div class="row"><button>Klein</button><button>Normal</button><button>Groß</button></div></div>
+  <div class="seg" data-k="power"><small>Ruck zum Werfen</small><div class="row"><button>Leicht</button><button>Normal</button><button>Kräftig</button></div></div>
+  <form class="seg" id="adminForm"><small>Admin-Name und PIN</small>
+    <input id="newName" maxlength="14" autocomplete="off" aria-label="Neuer Admin-Name">
+    <input id="newPin" type="password" inputmode="numeric" maxlength="8" placeholder="Neue PIN (4 bis 8 Ziffern)" autocomplete="off" aria-label="Neue PIN">
+    <button>Speichern</button><p id="adminInfo"></p></form>
+  <button data-send="reset">Einstellungen auf Standard</button>
+  <div class="seg"><small>Mitspieler</small><div id="kick"></div></div>
+</div>
+
+<div id="boom" hidden></div>
+<div id="offline" hidden>Verbindung weg – verbinde neu …</div>
+<div id="rotate"><h2>Bitte Hochformat</h2><p>Am besten die Bildschirmdrehung sperren.</p></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+let key; try { key = sessionStorage.mkey || (sessionStorage.mkey = newKey()); } catch { key = newKey(); }
+const testHeading = new URLSearchParams(location.search).get('heading'); // nur zum Testen am PC
+
+let me = 0, st = null, joined = false, picked = null, seenMeasure = 0;
+const balls = new Map();
+
+// ---------- Senden ----------
+// Nacheinander über eine Verbindung: Ein neuer TLS-Aufbau würde die Murmel spürbar bremsen.
+let queue = Promise.resolve();
+const post = m => (queue = queue.then(() => deliver(m)));
+setInterval(() => { if (st?.phase === 'play' && !document.hidden) post({ t: 'ping' }); }, 4000);
+async function deliver(m, tries = 6) {
+  for (let i = 0; i < tries; i++) {
+    try { await fetch('/send', { method: 'POST', body: JSON.stringify({ key, ...m }), signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined }); return; }
+    catch { await new Promise(r => setTimeout(r, 150 * (i + 1))); }
+  }
+}
+document.querySelectorAll('[data-send]').forEach(b => b.onclick = () => { post({ t: b.dataset.send }); if ('close' in b.dataset) $('sAdmin').hidden = true; });
+document.querySelectorAll('.openRules').forEach(b => { b.onclick = () => { $('sRules').hidden = false; $('sRules').scrollTop = 0; }; });
+$('closeRules').onclick = () => { $('sRules').hidden = true; };
+const hearts = n => n > 0 ? '❤'.repeat(n) : 'raus';
+function summary() {
+  const s = st.settings, n = s.mix ? Math.max(st.wanted, Math.min(3, st.seats.length)) : st.wanted;
+  return [n === 1 ? '1 Murmel' : n + ' Murmeln', s.mix && 'drei Sorten', ['', 'tickende Bombe', 'heiße Kartoffel'][s.bomb], s.lives && (s.lives === 1 ? (s.team ? '1 Leben' : 'sofort raus') : s.lives + ' Leben'), s.team ? 'Team-Punkte' : 'jeder für sich', s.lives && !s.team && s.win && 'meiste Punkte gewinnen', s.minus && `−${[0, 1, 2, 3, 5][s.minus]} pro Patzer`, s.goalTime && `Kreise ${[0, 10, 15, 20, 30, 60][s.goalTime]} s`, s.front && 'vorne offen'].filter(Boolean).join(' · ');
+}
+// Während der Admin etwas umstellt, pausiert die Runde für alle
+$('gear').onclick = () => { $('sAdmin').hidden = false; $('sAdmin').scrollTop = 0; $('newName').value = st.adminName; $('newPin').value = $('adminInfo').textContent = ''; if (st.phase === 'play') post({ t: 'pause', on: true }); };
+$('closeAdmin').onclick = () => { $('sAdmin').hidden = true; post({ t: 'pause', on: false }); };
+document.querySelectorAll('.seg[data-k]').forEach(g => g.querySelectorAll('button').forEach((b, v) => { b.onclick = () => post({ t: 'set', k: g.dataset.k, v }); }));
+document.querySelectorAll('[data-circ]').forEach(b => { b.onclick = () => post({ t: 'set', k: 'circles', v: clamp(st.settings.circles + +b.dataset.circ, 0, 8) }); });
+const sliders = [...document.querySelectorAll('[data-slide]')];
+const secs = n => n === 1 ? '1 Sekunde' : n + ' Sekunden';
+let sliding = null;
+for (const e of sliders) {
+  const i = e.querySelector('input'), o = e.querySelector('output');
+  i.oninput = () => { sliding = i; o.textContent = secs(+i.value); };
+  i.onchange = () => { sliding = null; post({ t: 'set', k: e.dataset.slide, v: +i.value }); };
+}
+function renderSliders() {
+  const s = st.settings, show = { bombTime: s.bomb === 1, potatoTime: s.bomb === 2, bombAdd: s.bomb > 0 && !s.bombReset };
+  for (const e of sliders) {
+    const i = e.querySelector('input'), k = e.dataset.slide;
+    e.hidden = !show[k];
+    if (sliding !== i) { i.value = s[k]; e.querySelector('output').textContent = secs(s[k]); } // nicht unter dem Finger wegziehen
+  }
+  document.querySelector('.seg[data-k=bombReset]').hidden = !s.bomb;
+}
+$('adminForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('newName').value.trim(), pin = $('newPin').value.trim();
+  if (!name || !/^\d{4,8}$/.test(pin)) { $('adminInfo').textContent = 'Bitte einen Namen und eine PIN mit 4 bis 8 Ziffern eingeben.'; return; }
+  post({ t: 'admin', name, pin });
+};
+let kickAsk = 0;
+function renderAdmin() {
+  renderSliders();
+  $('roundRow').hidden = !st.seats.length || !['check', 'over', 'play'].includes(st.phase);
+  $('stopBtn').hidden = st.phase !== 'play';
+  document.querySelectorAll('.seg[data-k]').forEach(g => g.querySelectorAll('button').forEach((b, v) => b.setAttribute('aria-pressed', st.settings[g.dataset.k] === v)));
+  $('kick').replaceChildren(...st.players.filter(p => p.pid !== me).map(p => {
+    const d = document.createElement('div'), n = document.createElement('span'), b = document.createElement('button');
+    n.textContent = p.name + (p.online ? '' : ' (offline)'); b.textContent = kickAsk === p.pid ? 'Wirklich?' : 'Entfernen';
+    b.onclick = () => { if (kickAsk === p.pid) { kickAsk = 0; post({ t: 'kick', pid: p.pid }); } else { kickAsk = p.pid; renderAdmin(); } };
+    d.append(n, b); return d;
+  }));
+}
+$('tapBtn').onclick = () => post({ t: 'tap' });
+$('untap').onclick = () => post({ t: 'untap' });
+
+// ---------- Eigene Kugelbilder ----------
+const pics = new Map(); // Dateiname -> fertig zugeschnittenes Bild, null solange es lädt
+function ballPic(name) {
+  if (!name) return null;
+  if (!pics.has(name)) {
+    pics.set(name, null);
+    const i = new Image();
+    i.onload = () => {
+      const c = document.createElement('canvas'), s = Math.min(i.naturalWidth, i.naturalHeight); c.width = c.height = 256;
+      c.getContext('2d').drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
+      pics.set(name, c);
+    };
+    i.onerror = () => setTimeout(() => pics.delete(name), 3000); // später noch einmal versuchen
+    i.src = '/kugeln/' + encodeURIComponent(name);
+  }
+  return pics.get(name);
+}
+let crop = null, delAsk = '', gridKey = '';
+const cropCtx = $('cropCv').getContext('2d');
+function drawCrop() {
+  const { c, z } = crop, s = 256 / Math.min(c.width, c.height) * z, w = c.width * s, h = c.height * s;
+  crop.x = clamp(crop.x, 128 - w / 2, w / 2 - 128); crop.y = clamp(crop.y, 128 - h / 2, h / 2 - 128); // nie über den Rand hinaus
+  cropCtx.fillStyle = '#fff'; cropCtx.fillRect(0, 0, 256, 256);
+  cropCtx.drawImage(c, 128 - w / 2 + crop.x, 128 - h / 2 + crop.y, w, h);
+}
+function editPic(c) {
+  crop = c && { c, z: 1, x: 0, y: 0 };
+  $('picEdit').hidden = !c; $('picAdd').hidden = $('picList').hidden = $('closePics').hidden = !!c;
+  $('picZoom').value = 1;
+  if (c) drawCrop();
+}
+function renderPics() {
+  if (!['lobby', 'check', 'over'].includes(st.phase)) { $('sPics').hidden = true; return; }
+  for (const p of st.pics) ballPic(p.name); // schon vor dem Spiel laden
+  const admin = !!P(me)?.admin, k = JSON.stringify([st.pics, admin, me, delAsk]);
+  $('picText').textContent = st.pics.length ? 'Diese Bilder kommen gleich oft auf die Kugeln, ab der nächsten Runde.' : 'Noch keine Bilder da. Such ein Foto aus, dann rollt es ab der nächsten Runde mit.';
+  if (k === gridKey) return;
+  gridKey = k;
+  $('picGrid').replaceChildren(...st.pics.map(p => {
+    const d = document.createElement('div'), i = new Image(); i.src = '/kugeln/' + encodeURIComponent(p.name); i.alt = 'Kugelbild'; d.append(i);
+    if (admin || p.pid === me) {
+      const b = document.createElement('button'); b.textContent = delAsk === p.name ? 'Wirklich?' : 'Löschen';
+      b.onclick = () => { if (delAsk === p.name) { delAsk = ''; post({ t: 'delpic', name: p.name }); } else { delAsk = p.name; renderPics(); } };
+      d.append(b);
+    }
+    return d;
+  }));
+}
+document.querySelectorAll('.openPics').forEach(b => { b.onclick = () => { delAsk = $('picInfo').textContent = ''; editPic(null); renderPics(); $('sPics').hidden = false; $('sPics').scrollTop = 0; }; });
+$('closePics').onclick = () => { $('sPics').hidden = true; };
+// Der Server hält den Platz länger frei, solange die Fotoauswahl offen ist
+$('picAdd').onclick = () => { $('picInfo').textContent = ''; post({ t: 'picking', on: true }); $('picFile').click(); };
+$('picFile').oncancel = () => post({ t: 'picking', on: false });
+$('picFile').onchange = () => {
+  post({ t: 'picking', on: false });
+  const f = $('picFile').files[0]; if (!f) return;
+  const i = new Image(), url = URL.createObjectURL(f);
+  i.onload = () => {
+    // große Fotos gleich verkleinern, sonst ruckelt das Verschieben
+    const k = Math.min(1, 1024 / Math.min(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url); editPic(c);
+  };
+  i.onerror = () => { URL.revokeObjectURL(url); $('picInfo').textContent = 'Dieses Bild kann dein Handy nicht öffnen. Nimm ein anderes.'; };
+  i.src = url; $('picFile').value = '';
+};
+$('picZoom').oninput = () => { const z = +$('picZoom').value; crop.x *= z / crop.z; crop.y *= z / crop.z; crop.z = z; drawCrop(); };
+let drag = null;
+$('cropCv').onpointerdown = e => { drag = [e.clientX, e.clientY]; try { $('cropCv').setPointerCapture(e.pointerId); } catch {} };
+$('cropCv').onpointermove = e => {
+  if (!drag || !crop) return;
+  const k = 256 / $('cropCv').clientWidth;
+  crop.x += (e.clientX - drag[0]) * k; crop.y += (e.clientY - drag[1]) * k; drag = [e.clientX, e.clientY]; drawCrop();
+};
+$('cropCv').onpointerup = $('cropCv').onpointercancel = () => { drag = null; };
+$('picCancel').onclick = () => { $('picInfo').textContent = ''; editPic(null); };
+$('picSave').onclick = async () => {
+  document.documentElement.requestFullscreen?.().catch(() => {}); // die Fotoauswahl beendet das Vollbild
+  $('picSave').disabled = true; $('picInfo').textContent = 'Wird hochgeladen …';
+  try {
+    // Neu gespeichert: klein, und ohne Ort und Datum aus dem Originalfoto
+    const blob = await new Promise(r => $('cropCv').toBlob(r, 'image/jpeg', .88));
+    const r = await fetch('/kugel?key=' + key, { method: 'POST', body: blob });
+    $('picInfo').textContent = r.ok ? 'Gespeichert ✓' : await r.text();
+    if (r.ok) editPic(null);
+  } catch { $('picInfo').textContent = 'Hochladen hat nicht geklappt. Versuch es noch einmal.'; }
+  $('picSave').disabled = false;
+};
+
+// ---------- Eigene Rausschmeißer: Bilder, GIFs und Sprüche ----------
+let extras = { gifs: [], lines: [] }, kickDel = '';
+function renderKicks() {
+  if (!st || !['lobby', 'check', 'over'].includes(st.phase)) { $('sKicks').hidden = true; return; }
+  if ($('sKicks').hidden) return;
+  const admin = !!P(me)?.admin;
+  const del = (id, pid, msg) => { // Löschen mit Nachfrage, nur für eigene Sachen oder den Admin
+    if (!admin && pid !== me) return [];
+    const b = document.createElement('button'); b.textContent = kickDel === id ? 'Wirklich?' : 'Löschen';
+    b.onclick = () => { if (kickDel === id) { kickDel = ''; post(msg); } else { kickDel = id; renderKicks(); } };
+    return [b];
+  };
+  $('gifText').textContent = extras.gifs.length ? 'Tipp auf ein Bild, um es auszuprobieren.' : 'Noch keine eigenen da. Bisher kommen nur die Explosion und der Affe.';
+  const old = new Map([...$('gifGrid').querySelectorAll('img')].map(i => [i.dataset.name, i])); // nicht neu laden
+  $('gifGrid').replaceChildren(...extras.gifs.map(g => {
+    const d = document.createElement('div'); let i = old.get(g.name);
+    if (!i) { i = new Image(); i.dataset.name = g.name; i.src = '/gifs/' + encodeURIComponent(g.name); i.alt = 'Rausschmeißer ausprobieren'; }
+    i.onclick = () => boom({ pic: g.name, line: extras.lines.length ? extras.lines[Math.floor(Math.random() * extras.lines.length)].text : 'Und tschüss!' });
+    d.append(i, ...del('g' + g.name, g.pid, { t: 'delgif', name: g.name })); return d;
+  }));
+  $('lineList').replaceChildren(...extras.lines.map(l => {
+    const li = document.createElement('li'); li.append(chip('span', l.text), ...del('l' + l.text, l.pid, { t: 'delline', text: l.text })); return li;
+  }));
+}
+document.querySelectorAll('.openKicks').forEach(b => { b.onclick = () => { kickDel = $('gifInfo').textContent = $('lineInfo').textContent = ''; $('sKicks').hidden = false; $('sKicks').scrollTop = 0; renderKicks(); post({ t: 'extras' }); }; });
+$('closeKicks').onclick = () => { endBoom(); $('sKicks').hidden = true; };
+$('lineForm').onsubmit = e => { e.preventDefault(); post({ t: 'addline', text: $('lineText').value }); };
+$('gifAdd').onclick = () => { $('gifInfo').textContent = ''; post({ t: 'picking', on: true }); $('gifFile').click(); };
+$('gifFile').oncancel = () => post({ t: 'picking', on: false });
+$('gifFile').onchange = async () => {
+  post({ t: 'picking', on: false });
+  const f = $('gifFile').files[0]; if (!f) return;
+  const info = t => { $('gifInfo').textContent = t; };
+  $('gifAdd').disabled = true; info('Wird hochgeladen …');
+  try {
+    const head = new TextDecoder('latin1').decode(await f.slice(0, 12).arrayBuffer());
+    let data = f;
+    // GIF und WebP bleiben, wie sie sind, sonst stünde die Animation still. Fotos werden kleiner und verlieren Ort und Datum.
+    if (!head.startsWith('GIF8') && !(head.startsWith('RIFF') && head.endsWith('WEBP'))) data = await shrinkPhoto(f);
+    if (!data) info('Dieses Bild kann dein Handy nicht öffnen. Nimm ein anderes.');
+    else if (data.size > 5e6) info('Das GIF ist zu groß. Höchstens 5 MB gehen.');
+    else {
+      const r = await fetch('/gif?key=' + key, { method: 'POST', body: data });
+      info(r.ok ? 'Gespeichert ✓' : await r.text());
+    }
+  } catch { info('Hochladen hat nicht geklappt. Versuch es noch einmal.'); }
+  $('gifFile').value = ''; $('gifAdd').disabled = false;
+};
+function shrinkPhoto(f) {
+  return new Promise(done => {
+    const i = new Image(), url = URL.createObjectURL(f);
+    i.onload = () => {
+      const k = Math.min(1, 1000 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'), x = c.getContext('2d');
+      c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); c.toBlob(done, 'image/jpeg', .85);
+    };
+    i.onerror = () => { URL.revokeObjectURL(url); done(null); };
+    i.src = url;
+  });
+}
+
+// ---------- Sensoren ----------
+const tilt = { x: 0, y: 0, seen: false }, keys = {};
+let compass = null; // {h, at}
+function onOri(e) {
+  if (e.beta != null && e.gamma != null) {
+    const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180;
+    // Schwerkraft in der Bildschirmebene (x nach rechts, y nach unten)
+    tilt.x = Math.cos(b) * Math.sin(g); tilt.y = Math.sin(b); tilt.seen = true;
+  }
+  if (typeof e.webkitCompassHeading === 'number') {
+    if (!(e.webkitCompassAccuracy < 0)) compass = { h: e.webkitCompassHeading, at: performance.now() };
+  } else if (e.absolute && e.alpha != null) compass = { h: (360 - e.alpha) % 360, at: performance.now() };
+}
+// Wurf: Handy ruckt nach oben (mehr als Schwerkraft) und wird dann abgebremst (weniger).
+// Gemessen entlang der Schwerkraft, damit das Vorzeichen auf iPhone und Android egal ist.
+let grav = null, windup = null, lastThrow = 0;
+const throwUp = () => [3.8, 5.5, 8.5][st?.settings.power ?? 1], THROW_STOP = -3.5; // m/s²
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x == null) return;
+  if (!grav) { grav = [a.x, a.y, a.z]; return; }
+  const len = Math.hypot(...grav) || 1, now = performance.now();
+  const up = (a.x * grav[0] + a.y * grav[1] + a.z * grav[2]) / len - 9.81;
+  grav = [a.x, a.y, a.z].map((v, i) => grav[i] * .97 + v * .03);
+  if (up > throwUp() && !windup && now - lastThrow > 700) windup = { at: now, aim: st?.phase === 'play' ? aim() : null };
+  if (windup) windup.peak = Math.max(windup.peak || 0, up);
+  if (windup && now - windup.at > 450) windup = null;
+  if (windup && up < THROW_STOP) { if (windup.aim) throwBall(windup.aim, 250 + windup.peak * 18); else tooFar(); windup = null; lastThrow = now; }
+}
+// Ersatz ohne Bewegungssensor: mit dem Finger nach oben wischen
+let swipeY = null;
+$('cv').addEventListener('pointerdown', e => { swipeY = e.clientY; });
+addEventListener('pointerup', e => { if (swipeY !== null && swipeY - e.clientY > 90) { if (aim()) throwBall(); else tooFar(); } swipeY = null; });
+
+async function enableSensors() {
+  const D = window.DeviceOrientationEvent, M = window.DeviceMotionEvent;
+  if (!D) return;
+  // iOS: muss direkt aus dem Fingertipp heraus aufgerufen werden
+  const asks = [D, M].filter(x => x?.requestPermission).map(x => x.requestPermission());
+  if ((await Promise.all(asks)).some(r => r !== 'granted'))
+    throw new Error('Ohne Bewegungssensoren geht es nicht. Bitte Safari-Tab schließen, neu öffnen und den Zugriff erlauben.');
+  addEventListener('deviceorientation', onOri);
+  addEventListener('deviceorientationabsolute', onOri);
+  addEventListener('devicemotion', onMotion);
+}
+addEventListener('keydown', e => { keys[e.key] = 1; if (e.key === ' ' && !e.repeat) throwBall(); });
+addEventListener('keyup', e => { keys[e.key] = 0; });
+
+let lock = null;
+async function keepAwake() { try { lock = await navigator.wakeLock.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (joined && !document.hidden) keepAwake(); });
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function measure(id) {
+  for (let n = 3; n > 0; n--) { $('bigNum').textContent = n; $('mInfo').textContent = 'Gleich still halten …'; await wait(1000); if (st.measureId !== id || st.phase !== 'measure') return; }
+  $('bigNum').textContent = '◎'; $('mInfo').textContent = 'Still halten!';
+  const s = [], t0 = performance.now();
+  while (performance.now() - t0 < 3000) {
+    if (testHeading !== null) s.push(+testHeading);
+    else if (compass && performance.now() - compass.at < 1000) s.push(compass.h);
+    await wait(50);
+  }
+  let heading = null, spread = 0;
+  if (s.length > 5) {
+    const mean = a => { let x = 0, y = 0; for (const d of a) { x += Math.cos(d * Math.PI / 180); y += Math.sin(d * Math.PI / 180); } return Math.atan2(y, x) * 180 / Math.PI; };
+    const diff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+    // Kreismittel, dann ohne das schlechteste Drittel nochmal
+    const m = mean(s), kept = [...s].sort((a, b) => diff(a, m) - diff(b, m)).slice(0, Math.ceil(s.length * 2 / 3));
+    heading = mean(kept);
+    spread = Math.sqrt(s.reduce((q, d) => q + diff(d, m) ** 2, 0) / s.length);
+  }
+  $('mInfo').textContent = 'Fertig – warte auf die anderen …';
+  post({ t: 'heading', measureId: id, heading, spread });
+}
+
+// ---------- Beitreten ----------
+$('name').value = store.get('mname') || '';
+let adminName = "%ADMIN%"; // setzt der Server ein
+const isBoss = () => $('name').value.trim().toLowerCase() === adminName.toLowerCase();
+const showPin = () => { $('pin').hidden = !isBoss(); };
+$('name').addEventListener('input', showPin); showPin();
+$('sJoin').onsubmit = async e => {
+  e.preventDefault();
+  if (joined) return;
+  $('joinErr').textContent = '';
+  try { audio ||= new AudioContext(); audio.resume(); } catch {} // Ton nur nach Fingertipp erlaubt
+  try { await enableSensors(); } catch (err) { $('joinErr').textContent = err.message; return; }
+  joined = true;
+  document.activeElement?.blur();
+  store.set('mname', $('name').value);
+  keepAwake();
+  connect();
+  // nur Komfort, darf den Beitritt nicht aufhalten (iPhones können beides nicht)
+  try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('portrait'); } catch {}
+};
+let es, lastErr;
+function connect() {
+  es = new EventSource(`/events?key=${key}&name=${encodeURIComponent($('name').value)}${isBoss() ? '&pin=' + encodeURIComponent($('pin').value) : ''}`);
+  es.onopen = () => { $('offline').hidden = true; };
+  es.onerror = () => {
+    $('offline').hidden = false;
+    if (es.readyState === 2) { clearTimeout(lastErr); lastErr = setTimeout(connect, 1000); }
+  };
+  es.onmessage = e => onMsg(JSON.parse(e.data));
+}
+function onMsg(m) {
+  if (m.t === 'hello') {
+    me = m.pid;
+    $('url').textContent = m.url;
+    if (!$('qr').src) $('qr').src = '/qr.svg';
+    // Nach einem Neuverbinden zählt, was der Server sagt
+    const mine = new Map(m.balls.map(b => [b.id, b]));
+    for (const id of balls.keys()) if (balls.get(id).seq !== mine.get(id)?.seq) balls.delete(id);
+    for (const b of m.balls) if (!balls.has(b.id)) addBall(b);
+  } else if (m.t === 'state') {
+    // Nach einer Pause kurz Zeit, das Handy wieder gerade zu halten
+    if (st?.paused && !m.paused) for (const b of balls.values()) b.hold = Math.max(b.hold, 2);
+    if (m.phase !== 'over' && !m.out.includes(me)) endBoom();
+    const goalsNow = m.goals; m.goals = st?.goals || [];
+    st = m; setGoals(goalsNow); render();
+  }
+  else if (m.t === 'kicked') {
+    es.close(); balls.clear(); joined = false;
+    for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== 'sJoin';
+    $('cv').hidden = true; $('joinErr').textContent = 'Du wurdest aus der Runde entfernt.';
+  }
+  else if (m.t === 'ball') addBall(m);
+  else if (m.t === 'remove') balls.delete(m.id);
+  else if (m.t === 'clear') balls.clear();
+  else if (m.t === 'bomb') { st.bombId = m.id; heat = 0; bombLeft = null; }
+  else if (m.t === 'tick') {
+    heat = m.heat; bombLeft = m.left ?? null; tickAt = performance.now();
+    navigator.vibrate?.(20 + 40 * heat);
+    try { // kurzer Piep, wird höher je näher der Knall kommt
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+      o.type = 'square'; o.frequency.value = 700 + 900 * heat; g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .07);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .08);
+    } catch {}
+  }
+  else if (m.t === 'lost') {
+    const p = P(m.pid);
+    flash = { text: `${m.why === 'bomb' ? 'Bombe hochgegangen' : m.why === 'circle' ? 'Kreis abgelaufen' : 'Murmel weg'} bei ${m.pid === me ? 'dir' : p?.name || '?'}${m.hearts === undefined ? ` – noch ${m.left}!` : m.hearts <= 0 ? ' – raus!' : ' ' + hearts(m.hearts)}${m.minus ? ` (−${m.minus})` : ''}`, color: '#ff8a80', until: performance.now() + 2200 };
+    navigator.vibrate?.(120);
+  }
+  else if (m.t === 'goals') setGoals(m.goals);
+  else if (m.t === 'score') { const p = P(m.pid); if (p) p.score = m.score; st.team.score = m.team; }
+  else if (m.t === 'pin') {
+    es.close(); joined = false; $('offline').hidden = true; $('pin').value = '';
+    $('joinErr').textContent = m.locked ? 'Zu viele falsche PINs. Bitte eine Minute warten.' : 'Falsche PIN.';
+  }
+  else if (m.t === 'boom') boom(m);
+  else if (m.t === 'extras') { extras = m; renderKicks(); }
+  else if (m.t === 'lineinfo') { $('lineInfo').textContent = m.text; if (m.ok) $('lineText').value = ''; }
+  else if (m.t === 'adminok') { // mit den neuen Daten neu verbinden, sonst scheitert das nächste automatische Verbinden
+    adminName = m.name; $('name').value = m.name; store.set('mname', m.name); $('pin').value = $('newPin').value.trim();
+    $('newPin').value = ''; $('adminInfo').textContent = 'Gespeichert ✓';
+    es.close(); connect();
+  }
+  else if (m.t === 'full') { es.close(); joined = false; $('joinErr').textContent = 'Der Kreis ist voll (16 Personen).'; }
+}
+
+// ---------- Explosion für die Person, die verliert ----------
+let audio = null;
+const APE_MS = 10500, BOOM_MS = 7000;
+const apeImg = cls => { const i = new Image(); i.src = '/affe.jpg'; i.alt = ''; i.className = cls || ''; return i; };
+const preload = apeImg(); // damit er sofort da ist
+let boomTimers = [], boomSound = null, boomAt = 0;
+function endBoom() {
+  boomTimers.forEach(clearTimeout); boomTimers = [];
+  try { boomSound?.disconnect(); } catch {}
+  boomSound = null; $('boom').hidden = true; $('boom').replaceChildren();
+}
+$('boom').onclick = () => { if (performance.now() - boomAt > 2000) endBoom(); }; // wegtippen, aber nicht aus Versehen
+function apeLaugh(seconds) { // "Uh-uh-ah-ah" aus kurzen, hochgezogenen Tönen
+  for (let i = 0; i < seconds * 5; i++) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .2 + (i % 4 > 1 ? .04 : 0), f = (i % 4 > 1 ? 620 : 330) * (1 + (i % 16) / 50);
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.6, t + .07); o.frequency.exponentialRampToValueAtTime(f * .8, t + .15);
+    g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.25, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + .16);
+    o.connect(g).connect(boomSound); o.start(t); o.stop(t + .17);
+  }
+}
+function showApe(m) {
+  const box = $('boom'), later = (ms, f) => boomTimers.push(setTimeout(f, ms));
+  const line = t => { const e = chip('b', t); e.style.fontSize = '30px'; return e; };
+  const skip = chip('small', 'Tippen zum Schließen');
+  // 1. Er starrt dich nur an. 2. Er lacht. 3. Alle lachen . 4. Ganz nah.
+  box.className = 'ape'; box.replaceChildren(apeImg('face'), chip('b', '…'));
+  later(2600, () => {
+    box.className = 'ape laugh'; box.replaceChildren(apeImg('face'), chip('b', 'HAHAHA!'), line(m.line), skip);
+    navigator.vibrate?.(Array.from({ length: 40 }, (_, i) => i % 2 ? 60 : 110));
+    try { apeLaugh(6.5); } catch {}
+  });
+  later(5400, () => {
+    const tiles = document.createElement('div');
+    tiles.className = 'tiles'; tiles.append(...Array.from({ length: 6 }, () => apeImg()));
+    box.replaceChildren(tiles, chip('b', 'ALLE lachen dich aus!'), skip);
+  });
+  later(8300, () => { box.className = 'ape'; box.replaceChildren(apeImg('face eyes'), chip('b', m.end), skip); });
+}
+// Bild und Spruch teilt der Server aus, damit in der ganzen Gruppe alles gleich oft drankommt
+function boom(m) {
+  const ape = m.pic === 'affe', gif = [];
+  if (!ape && m.pic !== 'explosion') {
+    const i = new Image(); i.src = '/gifs/' + encodeURIComponent(m.pic); i.alt = ''; i.className = 'gif'; gif.push(i);
+  }
+  endBoom();
+  boomAt = performance.now();
+  try { boomSound = audio.createGain(); boomSound.connect(audio.destination); } catch {}
+  $('boom').hidden = false;
+  boomTimers.push(setTimeout(endBoom, ape ? APE_MS : BOOM_MS));
+  if (ape) return showApe(m);
+  $('boom').className = '';
+  $('boom').replaceChildren(...gif, chip('b', m.line), ...Array.from({ length: 16 }, (_, k) => {
+    const e = chip('i', ['💥', '🔥', '💣', '💀', '🤡', '💩', '👎'][k % 7]), a = Math.random() * 7, d = 100 + Math.random() * 260;
+    for (const [n, v] of Object.entries({ l: Math.random() * 100 + '%', t: Math.random() * 100 + '%', s: 44 + Math.random() * 40 + 'px', d: Math.random() * 1.2 + 's', x: Math.cos(a) * d + 'px', y: Math.sin(a) * d + 'px' })) e.style.setProperty('--' + n, v);
+    return e;
+  }));
+  if (m.line.length > 40) $('boom').querySelector('b').style.fontSize = '34px';
+  navigator.vibrate?.([400, 80, 300, 80, 600]);
+  try { // Explosionsgeräusch: mehrmals abklingendes, dumpfes Rauschen
+    const n = audio.sampleRate * 2, buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0, low = 0; i < n; i++) { low += (Math.random() * 2 - 1 - low) * .12; d[i] = low * 3 * Math.exp(-((i % (n / 3)) / n) * 9); }
+    const src = audio.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(boomSound); src.start(); src.stop(audio.currentTime + 5);
+  } catch {}
+}
+
+// ---------- Oberfläche ----------
+const myGoal = () => st.goals.find(g => g.pid === me);
+function setGoals(list) {
+  const was = myGoal()?.kind;
+  st.goals = list;
+  const isNew = myGoal() && myGoal().kind !== was;
+  if (isNew && W) { placeGoal([...balls.values()][0]); navigator.vibrate?.([80, 60, 80]); }
+}
+// Legt Elemente auf den Kreis: 0° = unten, größerer Winkel = weiter links herum
+function fillRing(el, items) {
+  const many = items.length > 8; // viele Namen versetzt, damit sie sich nicht verdecken
+  el.classList.toggle('many', many);
+  el.replaceChildren(...items.map(({ node, angle }, k) => {
+    const a = angle * Math.PI / 180, rad = many ? (k % 2 ? 28 : 43) : 37;
+    node.style.left = 50 - rad * Math.sin(a) + '%'; node.style.top = 50 + rad * Math.cos(a) + '%';
+    return node;
+  }));
+}
+const chip = (tag, text, color, cls) => { const e = document.createElement(tag); e.textContent = text; if (color) { e.style.background = color; e.style.color = '#111'; } e.className = cls || ''; return e; };
+function renderTap() {
+  const done = mySeat() >= 0, last = P(st.seats.at(-1).pid), mineLast = last?.pid === me, n = st.players.length;
+  $('tapCard').className = !done ? 'turn' : mineLast ? 'next' : '';
+  $('tapHead').textContent = !done ? `Sitzt du direkt links von ${last?.name}?` : mineLast ? 'Jetzt ist dran: die Person links von dir' : 'Du bist fertig ✓';
+  $('tapText').textContent = !done ? 'Nur dann tippen. Sonst warten, bis du dran bist.' : mineLast ? 'Zeig auf sie und sag Bescheid!' : `Gerade ist dran, wer links von ${last?.name} sitzt.`;
+  $('tapBtn').hidden = done; $('tapArrow').hidden = !mineLast;
+  $('untap').hidden = !mineLast || st.seats.length < 2;
+  $('tapInfo').textContent = `${st.seats.length} von ${n} Plätzen fertig`;
+  fillRing($('tapRing'), Array.from({ length: n }, (_, k) => {
+    const p = st.seats[k] && P(st.seats[k].pid);
+    return { angle: k * 360 / n, node: p ? chip('span', p.pid === me ? 'Du' : p.name, p.color) : chip('span', k === st.seats.length ? 'Wer?' : '·', '', k === st.seats.length ? 'slot now' : 'slot') };
+  }));
+}
+function renderOver() {
+  const p = st.loser && P(st.loser), mine = st.loser === me;
+  const wins = st.winners.map(P).filter(Boolean), w = wins.length > 0, T = st.rules.team, byPoints = !st.rules.lives || st.rules.win;
+  $('loseCard').hidden = $('overRing').hidden = !p; $('overTitle').hidden = !!p;
+  if (p) {
+    $('loseCard').style.background = p.color;
+    $('loseTop').textContent = st.why === 'circle' ? 'Zu langsam! Kreis abgelaufen bei' : st.why === 'bomb' ? 'Die Bombe explodierte bei' : st.drops.length + st.booms.length > 1 ? 'Die letzte Murmel fiel runter bei' : 'Runtergefallen bei';
+    if (w && st.rules.lives) $('loseTop').textContent = 'Als Letztes rausgeflogen ist';
+    else if (T && st.rules.lives) $('loseTop').textContent = 'Das letzte Team-Leben verlor';
+    $('overRing').hidden = w && st.rules.lives > 0;
+    $('loseName').textContent = mine ? 'DIR!' : p.name;
+    $('loseWhere').textContent = mine ? 'Diese Runde geht auf dich.' : neighbour(1) === p ? 'sitzt links von dir' : neighbour(-1) === p ? 'sitzt rechts von dir' : 'sitzt dir gegenüber';
+    const base = st.seats[mySeat()].angle;
+    fillRing($('overRing'), st.seats.map(s => { const q = P(s.pid); return { angle: s.angle - base, node: chip('span', q.pid === me ? 'Du' : q.name, q.color, q === p ? 'lost' : 'dim') }; }));
+    const l = $('overRing').querySelector('.lost'), ball = document.createElement('i');
+    ball.style.setProperty('--x', l.style.left); ball.style.setProperty('--y', l.style.top); $('overRing').append(ball);
+  }
+  $('winCard').hidden = !w;
+  if (w) {
+    const pts = wins[0].score === 1 ? '1 Punkt' : wins[0].score + ' Punkten';
+    $('winTop').textContent = '👑 ' + (wins.length > 1 ? 'Gleichstand! Gewonnen haben' : 'Gewonnen hat') + (byPoints ? ` mit ${pts}` : '');
+    $('winName').textContent = wins.length === 1 && wins[0].pid === me ? 'DU!' : wins.map(q => q.pid === me ? 'Du' : q.name).join(' & ');
+  }
+  $('overInfo').textContent = (T ? `Team-Punkte: ${st.team.score} – ${st.team.isRecord ? 'neuer Rekord!' : 'Rekord: ' + st.team.record + '.'} ` : '') + `Zusammen ${st.passes}-mal weitergegeben`;
+  const fell = q => st.drops.filter(d => d === q.pid).length;
+  const top = Math.max(...st.seats.map(s => P(s.pid)?.score || 0));
+  $('scores').replaceChildren(...st.seats.map(s => P(s.pid)).filter(Boolean).sort((a, b) => b.score - a.score).map(q => {
+    const li = document.createElement('li'), dot = document.createElement('i');
+    dot.style.background = q.color; if (!T && top > 0 && q.score === top) li.className = 'first';
+    li.append(dot, chip('span', q.name + (q.pid === me ? ' (du)' : '') + (fell(q) ? ` – ${fell(q) > 1 ? fell(q) + '× ' : ''}fallen gelassen` : '') + (st.booms.includes(q.pid) ? ' – in die Luft geflogen' : '') + (st.slow.includes(q.pid) ? ' – Kreis abgelaufen' : '')), chip('b', T ? '' : q.score === 1 ? '1 Punkt' : q.score + ' Punkte')); return li;
+  }));
+}
+const P = pid => st.players.find(p => p.pid === pid);
+const mySeat = () => st.seats.findIndex(s => s.pid === me);
+function neighbour(step) {
+  const i = mySeat(), n = st.seats.length;
+  return i < 0 || n < 2 ? null : P(st.seats[(i + step + n) % n].pid);
+}
+function render() {
+  const seated = mySeat() >= 0, admin = !!P(me)?.admin, boss = st.players.some(p => p.admin && p.online);
+  document.body.classList.toggle('admin', admin);
+  $('gear').hidden = !admin;
+  document.querySelectorAll('.sum').forEach(e => { e.textContent = summary(); });
+  document.querySelector('.seg[data-k=lose]').hidden = st.settings.lives > 0;
+  document.querySelector('.seg[data-k=win]').hidden = !st.settings.lives || st.settings.team > 0;
+  $('outHope').hidden = !st.rules.win;
+  if (!admin) $('sAdmin').hidden = $('sRules').hidden = true; else renderAdmin();
+  document.querySelectorAll('.waitAdmin').forEach(e => { e.textContent = boss ? `Warte auf ${st.adminName} – nur ${st.adminName} kann starten.` : `${st.adminName} ist noch nicht da. Nur ${st.adminName} kann starten.`; });
+  renderPics(); renderKicks();
+  let scr = { lobby: 'sLobby', measure: 'sMeasure', tap: 'sTap', check: 'sCheck', play: 'play', over: 'sOver' }[st.phase];
+  if (scr === 'play' && st.out.includes(me)) {
+    scr = 'sOut';
+    $('alive').replaceChildren(...st.seats.map(s => P(s.pid)).filter(Boolean).map(p => { const li = document.createElement('li'); li.append(chip('span', p.name), chip('b', hearts(p.lives))); return li; }));
+  }
+  if ((scr === 'play' || scr === 'sCheck' || scr === 'sOver') && !seated) scr = 'sLobby'; // kam erst später dazu
+  for (const s of ['sJoin', 'sLobby', 'sMeasure', 'sTap', 'sCheck', 'sOver', 'sOut']) $(s).hidden = s !== scr;
+  $('cv').hidden = scr !== 'play';
+  if (scr !== 'sCheck') picked = null;
+  document.querySelectorAll('.count').forEach(c => { c.textContent = st.wanted === 1 ? '1 Murmel' : `${st.wanted} Murmeln`; });
+  document.querySelectorAll('.circ').forEach(c => { const n = st.settings.circles; c.textContent = !n ? 'Kreise: automatisch' : n === 1 ? '1 Kreis' : `${n} Kreise`; });
+  if (scr === 'sOver') renderOver();
+  if (scr === 'sLobby') {
+    $('lobbyTitle').textContent = st.phase === 'lobby' ? `${st.players.length} von 16 im Kreis` : 'Runde läuft – zum Einsteigen Plätze neu bestimmen';
+    $('people').replaceChildren(...st.players.map(p => {
+      const c = document.createElement('span');
+      c.className = 'chip' + (p.online ? '' : ' off'); c.style.background = p.color;
+      c.textContent = p.name + (p.pid === me ? ' (du)' : ''); return c;
+    }));
+  }
+  if (scr === 'sMeasure' && seenMeasure !== st.measureId) { seenMeasure = st.measureId; measure(st.measureId); }
+  if (scr === 'sTap') renderTap();
+  if (scr === 'sCheck') {
+    $('nL').textContent = neighbour(1)?.name || '–'; $('nR').textContent = neighbour(-1)?.name || '–';
+    $('warn').textContent = st.warnings.join(' '); $('warn').hidden = !st.warnings.length;
+    const myA = st.seats[mySeat()].angle;
+    fillRing($('ring'), st.seats.map(s => {
+      const p = P(s.pid), b = chip('button', p.pid === me ? 'Du' : p.name, p.color, picked === s.pid ? 'sel' : '');
+      b.onclick = () => {
+        if (!admin) return;
+        if (picked === null) picked = s.pid;
+        else { if (picked !== s.pid) post({ t: 'swap', a: picked, b: s.pid }); picked = null; }
+        render();
+      };
+      return { node: b, angle: s.angle - myA };
+    }));
+  }
+  if (scr === 'play') {
+    const tn = frontTargets().length;
+    if (!running || tn !== shownTargets) resize();
+    shownTargets = tn;
+    startLoop();
+  }
+}
+
+// ---------- Physik & Zeichnen ----------
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, R = 26, TOP = 80, running = false, last = 0;
+const ACC = [3000, 5000, 7500], VMAX = 2200;
+const PIT = 44;                       // Höhe der Abgrund-Markierung unten
+const goal = { x: 0, y: 0, r: 50 };   // Zielkreis
+// Murmelsorten: r Größe, acc wie stark sie auf Kippen reagiert, fr Reibung, bo Abprallen, m Masse, thr Wurftempo
+const KIND = {
+  s: { r: .72, acc: 1.45, fr: .3, bo: .65, m: .4, thr: 1.2, name: 'kleine', letter: 'K', color: '#2ed9d9' },
+  m: { r: 1, acc: 1, fr: .5, bo: .45, m: 1, thr: 1, name: 'mittlere', letter: 'M', color: '#ffd23f' },
+  l: { r: 1.45, acc: .6, fr: .8, bo: .25, m: 3, thr: .8, name: 'große', letter: 'G', color: '#ff7ac6' },
+};
+const mix = () => st.rules.mix === 1;
+const what = k => mix() ? KIND[k].name + ' Murmel' : 'Murmel';
+let shownTargets = 0;
+let bombLeft = null;                 // Heiße Kartoffel: Restsekunden
+let heat = 0, tickAt = 0;             // Bombe: 0 = ruhig, 1 = gleich knallt es
+let ghosts = [], flash = null;        // Wurf-Animation, kurze Einblendung
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function resize() {
+  W = innerWidth; H = innerHeight; R = clamp(W * 0.065, 19, 32);
+  TOP = $('safe').offsetHeight + (frontTargets().length > 4 ? 96 : frontTargets().length ? 68 : 30);
+  const d = Math.min(devicePixelRatio || 1, 3);
+  cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  placeGoal();
+}
+addEventListener('resize', () => { if (st?.phase === 'play') resize(); });
+
+// Wen man anwerfen kann, von links nach rechts: die eingestellte Zahl an Leuten, die am ehesten
+// gegenüber sitzen, ohne direkte Nachbarn. Ab drei Leuten abwärts gibt es nur Nachbarn: kein Werfen.
+function frontTargets() {
+  const i = mySeat(), n = st.seats.length, out = [];
+  if (i < 0 || n < 4) return out;
+  const ks = Array.from({ length: n - 3 }, (_, k) => k + 2).sort((a, b) => Math.abs(a - n / 2) - Math.abs(b - n / 2) || a - b).slice(0, [1, 2, 3, 5, 99][st.settings.targets]).sort((a, b) => a - b);
+  for (const k of ks) out.push(st.seats[(i + k) % n].pid);
+  return out;
+}
+// Werfen geht nur aus dem vorderen Bereich
+const zoneY = () => TOP + (H - TOP - PIT) * .4;
+function tooFar() {
+  if (st?.phase === 'play' && !st.paused && balls.size) flash = { text: frontTargets().length ? 'Zum Werfen weiter nach vorne!' : 'Nur noch rollen, nicht werfen!', color: '#ffb86b', until: performance.now() + 1300 };
+}
+// Welche Murmel würde gerade zu wem fliegen?
+function aim() {
+  const t = frontTargets();
+  const b = [...balls.values()].filter(b => !(b.hold > 0) && !(b.air > 0) && b.y < zoneY()).sort((a, c) => a.y - c.y)[0];
+  if (!t.length || !b) return null;
+  const k = clamp(Math.floor(b.x / W * t.length), 0, t.length - 1);
+  return { b, k, pid: t[k] };
+}
+const goalSize = () => R * KIND[myGoal()?.kind || 'm'].r * [1.55, 2, 2.6][st.settings.goal];
+function placeGoal(b) {
+  goal.r = goalSize();
+  for (let i = 0; i < 40; i++) {
+    goal.x = 40 + goal.r + Math.random() * Math.max(1, W - 80 - 2 * goal.r);
+    goal.y = TOP + goal.r + 14 + Math.random() * Math.max(1, H - TOP - PIT - 2 * goal.r - 70);
+    if (!b || Math.hypot(goal.x - b.x, goal.y - b.y) > Math.min(W, H) * .4) break;
+  }
+}
+const R0 = () => R; // Grundgröße; in den Funktionen unten ist R die Größe der jeweiligen Murmel
+function addBall(m) {
+  if (!W) resize();
+  const kind = m.kind || 'm', R = R0() * KIND[kind].r;
+  const b = { id: m.id, seq: m.seq, kind, r: R, color: m.color, img: m.img, spin: 0, x: W / 2, y: TOP + (H - TOP) * .45, vx: 0, vy: 0, roll: 0, hold: 0, air: 0, charged: 0 };
+  const y = TOP + R + clamp(m.pos || 0, 0, .8) * (H - TOP - 2 * R);
+  if (m.edge === 'left') { b.x = W + R - 1; b.y = y; b.vx = clamp(m.vx, -900, -140); b.vy = m.vy * .4; }   // kommt rechts rein
+  else if (m.edge === 'right') { b.x = 1 - R; b.y = y; b.vx = clamp(m.vx, 140, 900); b.vy = m.vy * .4; }   // kommt links rein
+  else if (m.edge === 'throw') {
+    // Kommt mit Schwung aus dem Feld der Person, die geworfen hat
+    const T = frontTargets(), k = Math.max(0, T.indexOf(m.from));
+    b.x = clamp((k + .5) * W / Math.max(1, T.length), R, W - R); b.y = -R;
+    b.vy = clamp(m.vy, 340, 620) * KIND[kind].thr; b.vx = (W / 2 - b.x) * .5;
+    b.air = (TOP + 2 * R + 12) / b.vy;
+  }
+  else { b.hold = 3; b.x += (balls.size % 3 - 1) * R * 2.4; }                                             // Rundenstart: kurz fest
+  if (m.edge) {
+    navigator.vibrate?.(m.edge === 'throw' ? [30, 40, 30] : 25);
+    const p = P(m.from); if (p) flash = { text: `von ${p.name}`, color: p.color, until: performance.now() + 1100 };
+  }
+  balls.set(b.id, b);
+}
+function leave(b, edge, to) {
+  const R = b.r;
+  balls.delete(b.id);
+  post({ t: 'pass', id: b.id, seq: b.seq, edge, to, pos: (b.y - TOP - R) / (H - TOP - 2 * R), vx: b.vx, vy: b.vy });
+}
+function throwBall(a = aim(), power = 430) {
+  if (st?.phase !== 'play' || st.paused || !a || !balls.has(a.b.id)) return;
+  const n = frontTargets().length;
+  ghosts.push({ x: a.b.x, y: a.b.y, tx: (a.k + .5) * W / n, id: a.b.id, color: a.b.color, img: a.b.img, spin: a.b.spin, r: a.b.r, kind: a.b.kind, t: 0 });
+  navigator.vibrate?.(40);
+  a.b.vy = power;
+  leave(a.b, 'throw', a.pid);
+}
+function step(dt) {
+  const side = st.seats.length >= 2;
+  const acc = ACC[st.settings.speed];
+  const ax = acc * (tilt.x + .12 * ((keys.ArrowRight || 0) - (keys.ArrowLeft || 0)));
+  const ay = acc * (tilt.y + .12 * ((keys.ArrowDown || 0) - (keys.ArrowUp || 0)));
+  const list = [], need = myGoal();
+  if (need && need.left !== null) need.left = Math.max(0, need.left - dt);
+  goal.r = goalSize();
+  for (const b of [...balls.values()]) {
+    if (b.hold > 0) { b.hold -= dt; continue; }
+    if (b.air > 0) { b.air -= dt; b.x += b.vx * dt; b.y += b.vy * dt; continue; }
+    const K = KIND[b.kind], R = b.r, BOUNCE = K.bo, f = Math.exp(-K.fr * dt);
+    b.vx = (b.vx + ax * K.acc * dt) * f; b.vy = (b.vy + ay * K.acc * dt) * f;
+    const v = Math.hypot(b.vx, b.vy); if (v > VMAX) { b.vx *= VMAX / v; b.vy *= VMAX / v; }
+    b.x += b.vx * dt; b.y += b.vy * dt; b.roll += v * dt / R; b.spin += b.vx * dt / R;
+    // Vorne offen: Wer rollt statt wirft, verliert. Mitten im Ausholen hält die Kante trotzdem.
+    if (b.y < TOP + R && (!st.settings.front || windup)) { b.y = TOP + R; b.vy = Math.abs(b.vy) * BOUNCE; }
+    if (!side && b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * BOUNCE; }
+    if (!side && b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx) * BOUNCE; }
+    if (need?.kind === b.kind && (!b.charged || st.settings.multi) && myGoal() && Math.hypot(b.x - goal.x, b.y - goal.y) < goal.r - R * .5) {
+      b.charged++; navigator.vibrate?.(60);
+      st.goals = st.goals.filter(g => g.pid !== me); post({ t: 'hit', id: b.id, seq: b.seq });
+    }
+    if (b.y > H + R || b.y < TOP - R) { balls.delete(b.id); navigator.vibrate?.(300); post({ t: 'drop', id: b.id, seq: b.seq }); }
+    else if (b.x < -R) leave(b, 'left');
+    else if (b.x > W + R) leave(b, 'right');
+    else list.push(b);
+  }
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j]; let dx = b.x - a.x, dy = b.y - a.y; const d = Math.hypot(dx, dy) || .01;
+    if (d >= a.r + b.r) continue;
+    // Schwere Murmeln lassen sich kaum schubsen, leichte fliegen weg
+    const ma = KIND[a.kind].m, mb = KIND[b.kind].m, wa = mb / (ma + mb), wb = ma / (ma + mb);
+    dx /= d; dy /= d; const o = a.r + b.r - d;
+    a.x -= dx * o * wa; a.y -= dy * o * wa; b.x += dx * o * wb; b.y += dy * o * wb;
+    const rel = (a.vx - b.vx) * dx + (a.vy - b.vy) * dy;
+    if (rel > 0) { const k = rel * 1.86; a.vx -= k * wa * dx; a.vy -= k * wa * dy; b.vx += k * wb * dx; b.vy += k * wb * dy; }
+  }
+}
+function text(s, x, y, size, color, rot = 0, max) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.font = `700 ${size}px system-ui`; ctx.fillStyle = color;
+  if (max && ctx.measureText(s).width > max) { while (s.length > 1 && ctx.measureText(s + '…').width > max) s = s.slice(0, -1); s += '…'; }
+  ctx.fillText(s, 0, 0); ctx.restore();
+}
+function drawSide(p, left, ready) {
+  const w = 34, g = ctx.createLinearGradient(left ? 0 : W, 0, left ? w * 2.4 : W - w * 2.4, 0);
+  g.addColorStop(0, p.color); g.addColorStop(.3, p.color + '66'); g.addColorStop(1, p.color + '00');
+  ctx.fillStyle = g; ctx.fillRect(left ? 0 : W - w * 2.4, TOP, w * 2.4, H - TOP - PIT);
+  const mid = TOP + (H - TOP - PIT) / 2, s = left ? -1 : 1;
+  text(p.name, left ? 24 : W - 24, mid, 20, '#fff', s * Math.PI / 2, H * .3);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.lineCap = ctx.lineJoin = 'round';
+  const push = ready ? Math.sin(performance.now() / 130) * 4 : 0;
+  for (const dy of [-H * .2, H * .2]) {
+    const x = (left ? 24 : W - 24) + s * push;
+    ctx.beginPath(); ctx.moveTo(x - s * 5, mid + dy - 11); ctx.lineTo(x + s * 6, mid + dy); ctx.lineTo(x - s * 5, mid + dy + 11); ctx.stroke();
+  }
+}
+function drawPic(pic, b, r) { // dreht sich beim Rollen nach links und rechts mit
+  ctx.save(); ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 7); ctx.clip();
+  ctx.translate(b.x, b.y); ctx.rotate(b.spin || 0); ctx.drawImage(pic, -r, -r, 2 * r, 2 * r); ctx.restore();
+}
+function drawBall(b, scale = 1, lift = 0) {
+  const r = (b.r || R) * scale, pic = ballPic(b.img), isBomb = b.id && b.id === st.bombId;
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(b.x + 4 + lift * .3, b.y + 7 + lift, r, r * .95, 0, 0, 7); ctx.fill();
+  if (b.charged) { ctx.strokeStyle = '#7dff9b'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(b.x, b.y, r + 6, 0, 7); ctx.stroke(); }
+  ctx.save(); ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 7); ctx.clip();
+  ctx.fillStyle = b.color; ctx.fillRect(b.x - r, b.y - r, 2 * r, 2 * r);
+  if (!pic) {
+  // Glasstreifen wandert in Rollrichtung
+  const roll = b.roll || 0;
+  ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy || 0, b.vx || 0)); ctx.fillStyle = 'rgba(255,255,255,.4)';
+  for (const o of [0, Math.PI]) if (Math.cos(roll + o) > 0) { ctx.beginPath(); ctx.ellipse(Math.sin(roll + o) * r, 0, r * .22 * Math.cos(roll + o) + 1, r * .8, 0, 0, 7); ctx.fill(); }
+  }
+  ctx.restore();
+  if (pic) drawPic(pic, b, r * .92); // außen bleibt ein Rand in der Murmelfarbe
+  const g = ctx.createRadialGradient(b.x - r * .35, b.y - r * .4, 1, b.x, b.y, r);
+  g.addColorStop(0, `rgba(255,255,255,${pic ? .45 : .85})`); g.addColorStop(.3, `rgba(255,255,255,${pic ? .04 : .1})`); g.addColorStop(1, `rgba(0,0,0,${pic ? .25 : .4})`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 7); ctx.fill();
+  if (b.id && b.id === st.bombId) {
+    const glow = Math.max(0, 1 - (performance.now() - tickAt) / 180), a = -.7;
+    ctx.fillStyle = `rgb(${20 + 235 * glow},${18 + 30 * glow},20)`; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 7); ctx.fill();
+    if (pic) drawPic(pic, b, r * .74); // Bild bleibt sichtbar, der schwarze Rand blinkt
+    ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.arc(b.x - r * .35, b.y - r * .4, r * .2, 0, 7); ctx.fill();
+    const x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r, L = r * (1 - heat) * .9 + 5;
+    ctx.strokeStyle = '#d9b27c'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + L * .7, y - L * .7); ctx.stroke();
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(x + L * .7, y - L * .7, 5 + Math.random() * 6, 0, 7); ctx.fill(); // Funke
+  }
+  if (mix() && b.id && b.id === st.bombId) {
+    // Auch als Bombe die Sorte zeigen: farbiger Rand und Buchstabe (bei der Kartoffel als Plakette, innen steht die Zeit)
+    const K = KIND[b.kind];
+    ctx.strokeStyle = K.color; ctx.lineWidth = Math.max(4, r * .2); ctx.beginPath(); ctx.arc(b.x, b.y, r - ctx.lineWidth / 2, 0, 7); ctx.stroke();
+    if (bombLeft === null && !pic) text(K.letter, b.x, b.y + 1, r * 1.05, '#fff');
+    else {
+      const x = b.x - r * .8 - 5, y = b.y + r * .8 + 5;
+      ctx.fillStyle = K.color; ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.fill();
+      text(K.letter, x, y + 1, 17, '#10202a');
+    }
+  }
+  if (isBomb && bombLeft !== null && pic) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(b.x, b.y, r * .62, 0, 7); ctx.fill(); }
+  if (isBomb && bombLeft !== null) text(Math.ceil(bombLeft), b.x, b.y + 1, r * 1.1, '#fff');
+  if (b.charged > 1) text('×' + b.charged, b.x + r + 16, b.y - r - 4, 22, '#7dff9b');
+  if (mix() && !isBomb) {
+    if (!pic) text(KIND[b.kind].letter, b.x, b.y + 1, r * 1.05, '#10202a');
+    else { // Buchstabe als Plakette, damit das Bild frei bleibt
+      const x = b.x - r * .8 - 5, y = b.y + r * .8 + 5;
+      ctx.fillStyle = KIND[b.kind].color; ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.fill();
+      text(KIND[b.kind].letter, x, y + 1, 17, '#10202a');
+    }
+  }
+}
+function draw(dt) {
+  const now = performance.now(), list = [...balls.values()], ready = list.some(b => b.charged);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1b2e3b'; ctx.fillRect(0, 0, W, H);
+  // Punkte groß im Hintergrund
+  const mid = TOP + (H - TOP - PIT) / 2;
+  const T0 = st.rules.team, HP = !st.rules.lives ? 0 : T0 ? st.team.lives : P(me)?.lives;
+  if (HP) text('❤'.repeat(HP), W / 2, mid - W * .25, 26, '#d8455a');
+  text(T0 ? st.team.score : P(me)?.score ?? 0, W / 2, mid, W * .34, '#2a4354');
+  text(T0 ? 'Punkte im Team' : 'deine Punkte', W / 2, mid + W * .2, 16, '#54758a');
+  // Seiten
+  const L = neighbour(1), Rn = neighbour(-1);
+  if (L) drawSide(L, true, ready);
+  if (Rn) drawSide(Rn, false, ready);
+  // Abgrund
+  const g = ctx.createLinearGradient(0, H - PIT * 1.8, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, '#3a0d10'); g.addColorStop(1, '#000');
+  ctx.fillStyle = g; ctx.fillRect(0, H - PIT * 1.8, W, PIT * 1.8);
+  ctx.strokeStyle = '#ff5148'; ctx.lineWidth = 3; ctx.setLineDash([14, 10]);
+  ctx.beginPath(); ctx.moveTo(0, H - PIT); ctx.lineTo(W, H - PIT); ctx.stroke(); ctx.setLineDash([]);
+  // Wurfzone: nur oberhalb der Linie kann man werfen
+  const zy = zoneY(), inZone = !!aim();
+  if (frontTargets().length) {
+  ctx.fillStyle = inZone ? 'rgba(125,255,155,.10)' : 'rgba(255,255,255,.04)'; ctx.fillRect(0, TOP, W, zy - TOP);
+  ctx.strokeStyle = inZone ? '#7dff9b' : '#54758a'; ctx.lineWidth = 2; ctx.setLineDash([6, 8]);
+  ctx.beginPath(); ctx.moveTo(44, zy); ctx.lineTo(W - 44, zy); ctx.stroke(); ctx.setLineDash([]);
+  text(inZone ? '▲ Werfen möglich' : '▲ Wurfzone', W / 2, zy + 14, 13, inZone ? '#7dff9b' : '#54758a');
+  }
+  // Zielkreis
+  const need = myGoal(), gc = need && mix() ? KIND[need.kind].color : '#ffd23f';
+  if (need) {
+    const pulse = 1 + Math.sin(now / 260) * .04;
+    ctx.fillStyle = gc + '2a'; ctx.strokeStyle = gc; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(goal.x, goal.y, goal.r * pulse, 0, 7); ctx.fill(); ctx.stroke();
+    if (mix()) text(KIND[need.kind].letter, goal.x, goal.y + 1, goal.r * .9, gc);
+    else { ctx.beginPath(); ctx.arc(goal.x, goal.y, 5, 0, 7); ctx.fillStyle = gc; ctx.fill(); }
+  }
+  if (need && need.left !== null) { // Ablaufzeit als Ring und Zahl
+    const lim = [0, 10, 15, 20, 30, 60][st.rules.goalTime], col = need.left < 5 ? '#ff5148' : '#fff';
+    ctx.strokeStyle = col; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(goal.x, goal.y, goal.r + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(need.left / lim, 0, 1)); ctx.stroke();
+    text(Math.ceil(need.left), goal.x, goal.y + goal.r + 28, 24, col);
+  }
+  // Oberkante: ein farbiges Feld pro Person gegenüber, das aktuelle Wurfziel leuchtet
+  const T = frontTargets(), a = aim(), safe = $('safe').offsetHeight;
+  ctx.fillStyle = '#0d171f'; ctx.fillRect(0, 0, W, TOP);
+  if (st.settings.front) {
+    const fg = ctx.createLinearGradient(0, TOP, 0, TOP + 34);
+    fg.addColorStop(0, '#5a1216'); fg.addColorStop(1, 'rgba(90,18,22,0)');
+    ctx.fillStyle = fg; ctx.fillRect(0, TOP, W, 34);
+    ctx.strokeStyle = '#ff5148'; ctx.lineWidth = 3; ctx.setLineDash([14, 10]);
+    ctx.beginPath(); ctx.moveTo(0, TOP + 2); ctx.lineTo(W, TOP + 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (!T.length) text('Nur noch rollen', W / 2, safe + (TOP - safe) / 2, 15, '#9fb3bf');
+  T.forEach((pid, k) => {
+    const p = P(pid), w = W / T.length, on = a && a.k === k; if (!p) return;
+    ctx.globalAlpha = on ? 1 : .42; ctx.fillStyle = p.color; ctx.fillRect(k * w + 1.5, 0, w - 3, TOP - (on ? 0 : 8)); ctx.globalAlpha = 1;
+    if (T.length > 4) text(p.name, (k + .5) * w, safe + (TOP - safe) / 2 - 3, Math.min(15, w * .55), on ? '#111' : '#fff', -Math.PI / 2, TOP - safe - 14);
+    else text(p.name, (k + .5) * w, safe + (TOP - safe) / 2 - 3, on ? 20 : 17, on ? '#111' : '#fff', 0, w - 12);
+  });
+  if (a) {
+    const x = (a.k + .5) * W / T.length, c = P(a.pid)?.color || '#fff';
+    ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - 13, TOP); ctx.lineTo(x + 13, TOP); ctx.lineTo(x, TOP + 13); ctx.fill();
+    ctx.strokeStyle = c; ctx.globalAlpha = .7; ctx.lineWidth = 3; ctx.setLineDash([4, 10]);
+    ctx.beginPath(); ctx.moveTo(a.b.x, a.b.y); ctx.lineTo(x, TOP + 13); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  // Hinweise
+  const fits = need && list.some(b => b.kind === need.kind && (!b.charged || st.settings.multi));
+  const hint = flash && flash.until > now ? flash : !tilt.seen && testHeading === null ? { text: 'Kein Neigungssensor', color: '#ffb86b' }
+    : list.some(b => b.id === st.bombId) ? { text: fits && (st.settings.bombReset || st.settings.bombAdd) ? 'Kreis gibt Extra-Zeit!' : ready ? 'Punkt sicher – weg damit!' : mix() ? `${KIND[list.find(b => b.id === st.bombId).kind].name.toUpperCase()} BOMBE! Weg damit!` : 'BOMBE! Weg damit!', color: '#ff5148' }
+    : ready ? { text: fits ? 'Weiter sammeln oder abgeben?' : 'Weitergeben!', color: '#7dff9b' } : fits ? { text: 'Ab in den Kreis!', color: gc }
+    : list.length ? { text: `Wer braucht eine ${what(list[0].kind)}?`, color: '#fff' } : null;
+  if (hint) text(hint.text, W / 2, H - PIT - 26, 19, hint.color, 0, W - 90);
+  if (need && !fits && !list.some(b => b.charged && b.kind === need.kind)) {
+    const y = TOP + 62, k = 1 + Math.sin(now / 170) * .03;
+    ctx.fillStyle = gc; ctx.beginPath(); ctx.roundRect(W / 2 - W * .38 * k, y - 38 * k, W * .76 * k, 76 * k, 18); ctx.fill();
+    text(mix() ? 'Ruf laut: Ich brauche eine' : 'Ruf laut:', W / 2, y - 15, 15, '#4a3a00'); text(mix() ? `${what(need.kind)}!` : 'Ich brauche eine Murmel!', W / 2, y + 12, mix() ? 27 : 21, '#241c00', 0, W * .72);
+  }
+  // Murmeln
+  for (const b of list) {
+    if (b.air > 0) drawBall(b, 1 + b.air * 1.6, b.air * 90);
+    else drawBall(b);
+    if (b.hold > 0) text(Math.ceil(b.hold), b.x, b.y - b.r - 34, 44, '#fff');
+  }
+  ghosts = ghosts.filter(q => (q.t += dt * 2.6) < 1);
+  for (const q of ghosts) {
+    ctx.globalAlpha = 1 - q.t * .6;
+    drawBall({ x: q.x + (q.tx - q.x) * q.t, y: q.y + (-R - q.y) * q.t, id: q.id, color: q.color, img: q.img, spin: q.spin, r: q.r, kind: q.kind }, 1 + Math.sin(q.t * Math.PI) * .9, Math.sin(q.t * Math.PI) * 60);
+    ctx.globalAlpha = 1;
+  }
+}
+function startLoop() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
+function frame(t) {
+  if (st.phase !== 'play' || $('cv').hidden) { running = false; ghosts = []; return; }
+  const dt = clamp((t - last) / 1000, 0, .05); last = t;
+  const n = Math.max(1, Math.ceil(dt / .004));
+  if (!st.paused) for (let i = 0; i < n; i++) step(dt / n);
+  draw(dt);
+  if (st.paused) {
+    ctx.fillStyle = 'rgba(10,18,24,.7)'; ctx.fillRect(0, 0, W, H);
+    text('Pause', W / 2, H / 2 - 16, 44, '#fff'); text(`${st.adminName} stellt etwas um`, W / 2, H / 2 + 28, 17, '#9fb3bf');
+  }
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

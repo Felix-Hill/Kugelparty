@@ -1,0 +1,11 @@
+Eigene GIFs für den Verlierer-Bildschirm
+
+Am einfachsten geht es am Handy über "Eigene Rausschmeißer".
+
+Oder leg hier GIFs ab (auch .webp, .png oder .jpg). Wer rausfliegt oder die Runde
+verliert, bekommt sie zu sehen. Alle Bilder kommen gleich oft dran, der Affe und
+die Explosion zählen als je ein Bild. Neue GIFs sind sofort dabei, ohne Neustart.
+Am besten unter 5 MB pro Datei.
+
+Die GIFs bleiben auf deinem Computer und werden nicht mit auf GitHub geladen,
+weil die meisten GIFs aus dem Internet urheberrechtlich geschützt sind.

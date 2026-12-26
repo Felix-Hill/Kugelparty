@@ -1,0 +1,2 @@
+# start.bat braucht Windows-Zeilenenden, auch beim ZIP-Download
+*.bat text eol=crlf

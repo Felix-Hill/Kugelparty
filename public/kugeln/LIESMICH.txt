@@ -1,0 +1,9 @@
+Eigene Bilder für die Kugeln
+
+Am einfachsten geht es am Handy über "Eigene Kugelbilder". Die Fotos landen dann
+hier in diesem Ordner. Du kannst auch selbst Bilder hineinlegen (.jpg, .png,
+.webp oder .gif, am besten unter 5 MB). Gezeigt wird die Mitte des Bildes.
+GIFs bewegen sich auf der Kugel nicht.
+
+Alle Bilder kommen gleich oft dran. Ist der Ordner leer, sind die Kugeln bunt wie
+vorher. Die Bilder werden nicht mit auf GitHub geladen.

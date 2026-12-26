@@ -1,0 +1,13 @@
+node_modules/
+# privat: Schlüssel, Admin-PIN und eigene Einstellungen
+cert/
+admin.json
+einstellungen.json
+# eigene GIFs sind meist urheberrechtlich geschützt
+public/gifs/*
+!public/gifs/LIESMICH.txt
+# eigene Sprüche vom Handy sind privat
+eigene-sprueche.json
+# eigene Kugelbilder sind privat
+public/kugeln/*
+!public/kugeln/LIESMICH.txt
